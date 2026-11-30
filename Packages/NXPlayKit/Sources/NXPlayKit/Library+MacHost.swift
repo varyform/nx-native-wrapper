@@ -32,7 +32,7 @@ extension Library {
         guard !isBusy(game) else { return .failure("\(game.name) is already busy there.") }
         if rebuild {
             guard !game.isKept else { return .failure(Self.keptBuildProblem) }
-            guard game.canBuildFromFiles else { return .failure("\(game.name) has no game files to build from.") }
+            guard game.canBuildFromFiles else { return .failure("\(game.name) has no game files to build from, and its build can\u{2019}t stand in for them.") }
         } else {
             guard game.canExtract else { return .failure("\(game.name) can\u{2019}t be built: it is already.") }
         }

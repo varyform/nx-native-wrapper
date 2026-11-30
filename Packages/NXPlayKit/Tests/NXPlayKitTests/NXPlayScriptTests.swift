@@ -17,14 +17,17 @@ import Testing
     /// Writes a launcher and a host to `build` and says the run command, as nxnative's build does; it takes the
     /// options nxplay looks for (--glslc-play, --aoc-dir).
     static let fakeBuild = """
-        # takes --glslc-play and --aoc-dir, as nxplay checks before passing them
+        # takes --glslc-play and --aoc-dir, as nxplay checks before passing them, and a build folder for the game
+        # (def existing_build_folder)
         import os, sys
         game = sys.argv[1]
+        if game.endswith('_build'): game = os.path.dirname(game)
         b = os.path.join(game, '0100000000001000_build')
         for d in ('run', 'tools', 'patched_v0'): os.makedirs(os.path.join(b, d), exist_ok=True)
         host = os.path.join(b, 'tools/dmhost')
         open(host, 'w').write('#!/bin/sh\\necho "host ran album=$DM_ALBUM_DIR"\\necho "save=$DM_SAVE"\\n'); os.chmod(host, 0o755)
         open(os.path.join(os.path.dirname(game), 'built'), 'a').write(' '.join(sys.argv[2:]) + '\\n')
+        open(os.path.join(os.path.dirname(game), 'from'), 'w').write(sys.argv[1])
         # program 1 of a multi-program application, rebuilt with it
         p1 = os.path.join(game, '0100000000001001_build')
         if os.path.isdir(p1): open(os.path.join(p1, 'rebuilt'), 'w').write('new')
@@ -55,13 +58,13 @@ import Testing
         try write(root.appending(path: "prod.keys"), "")
     }
 
-    private func write(_ url: URL, _ text: String) throws {
+    func write(_ url: URL, _ text: String) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try text.write(to: url, atomically: true, encoding: .utf8)
     }
 
-    private func git(_ arguments: String...) throws {
+    func git(_ arguments: String...) throws {
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/git")
         process.arguments = ["-C", repo.path] + arguments
@@ -70,12 +73,12 @@ import Testing
     }
 
     /// nxplay's exit status and output
-    private func nxplay(_ arguments: [String], environment extra: [String: String] = [:]) throws -> (
+    func nxplay(_ arguments: [String], after: [String] = [], environment extra: [String: String] = [:]) throws -> (
         Int32, String
     ) {
         let process = Process()
         process.executableURL = Self.script
-        process.arguments = arguments + [game.path]
+        process.arguments = arguments + [game.path] + after
         process.environment = ProcessInfo.processInfo.environment.merging(
             [
                 "NXNATIVE": repo.path, "NX_KEYS": root.appending(path: "prod.keys").path,

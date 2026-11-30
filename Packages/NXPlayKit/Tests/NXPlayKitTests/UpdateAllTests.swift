@@ -64,7 +64,7 @@ import Testing
         #expect(library.updateSkips.kept == 1 && library.updateSkips.noFiles == 1)
         #expect(
             UpdateAllView.skipped(library.updateSkips)
-                == "Skipped: 1 kept build, 1 game without its game files.")
+                == "Skipped: 1 kept build, 1 game with nothing to build from.")
         #expect(UpdateAllView.skipped((0, 0)) == nil)
     }
 

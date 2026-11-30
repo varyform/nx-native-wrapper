@@ -4,13 +4,14 @@ import Foundation
 /// when the player wants it (a build after an nxnative or Xcode update can take an hour, mostly shaders). Optionally
 /// only while the Mac is on its power adapter; the Mac stays awake while a build runs.
 extension Library {
-    /// The games it builds: built ones with their game files, not kept, not busy; the one played last first.
+    /// The games it builds: built ones with something to build from, not kept, not busy; the one played last first.
     public var updatableGames: [Game] {
         games.filter { $0.state == .ready && $0.canBuildFromFiles && !$0.isKept && !isBusy($0) }
             .sorted { ($0.lastPlayed ?? .distantPast) > ($1.lastPlayed ?? .distantPast) }
     }
 
-    /// The built games it leaves alone, and why: kept on purpose, or without the game files to build from.
+    /// The built games it leaves alone, and why: kept on purpose, or with nothing to build from (no game files, and a
+    /// build that can't stand in for them).
     public var updateSkips: (kept: Int, noFiles: Int) {
         let built = games.filter { $0.state == .ready }
         return (

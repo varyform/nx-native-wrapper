@@ -197,6 +197,28 @@ import Testing
         #expect(GameScanner.scan(roots: [root]).first?.isKept == true)
     }
 
+    /// Without its game files, a game builds from what its build extracted of them, every version whole; not with a
+    /// Switch 2 game's DLC images beside it, which nxnative takes only with the NUP.
+    @Test func aBuildThatExtractedTheWholeGameStandsInForTheGameFiles() throws {
+        let folder = try build(game: "Metroid", titleID: "010093801237C000", versions: [0, 327680])
+        for version in [0, 327680] {
+            for file in ["ExeFS/main", "ExeFS/main.npdm", "RomFS.img"] {
+                try touch(folder.appending(path: "extract/v\(version)/\(file)"))
+            }
+        }
+        var game = try #require(GameScanner.game(at: folder.deletingLastPathComponent()))
+        #expect(!game.hasPackages && game.canBuildFromBuild && game.canBuildFromFiles && game.canBuildIPA)
+
+        try touch(folder.deletingLastPathComponent().appending(path: "aoc/1.img"))
+        game = try #require(GameScanner.game(at: folder.deletingLastPathComponent()))
+        #expect(!game.canBuildFromBuild && !game.canBuildFromFiles)
+
+        try FileManager.default.removeItem(at: folder.deletingLastPathComponent().appending(path: "aoc"))
+        try FileManager.default.removeItem(at: folder.appending(path: "extract/v0/RomFS.img"))
+        game = try #require(GameScanner.game(at: folder.deletingLastPathComponent()))
+        #expect(!game.canBuildFromBuild && !game.canBuildFromFiles)
+    }
+
     // MARK: - Fixtures
 
     private func build(

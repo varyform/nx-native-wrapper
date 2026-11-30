@@ -68,6 +68,10 @@ public enum GameScanner {
             // nxnative's app: <game name>.app with its Mac host inside (not any app that happens to be there)
             macAppURL: newest(entries.filter(isMacApp)),
             hasPackages: hasPackages,
+            canBuildFromBuild: build?.extractsGame == true
+                && !children(of: folder.appending(path: "aoc", directoryHint: .isDirectory)).contains {
+                    $0.pathExtension.lowercased() == "img"
+                },
             isNUP: nup != nil,
             isDump: isDump,
             // a copied folder carries the mark on itself, a copied file on itself
@@ -113,6 +117,8 @@ public enum GameScanner {
         let modified: Date
         /// More than the player's data (the run folder's saves and caches, the cheats): something extracted or built.
         let hasContent: Bool
+        /// Every `extract/v*` holds the game's code and RomFS image: what nxnative checks of a build it builds from.
+        let extractsGame: Bool
 
         var rank: Int { isReady ? 2 : extract != nil ? 1 : 0 }
 
@@ -126,6 +132,13 @@ public enum GameScanner {
             }
             self.folder = folder
             extract = versions.first
+            extractsGame =
+                !versions.isEmpty
+                && versions.allSatisfy { version in
+                    ["ExeFS/main", "ExeFS/main.npdm", "RomFS.img"].allSatisfy {
+                        fm.fileExists(atPath: version.appending(path: $0).path)
+                    }
+                }
             iconURL = first("icon.jpg")
             nacpURL = first("control.nacp")
             // the same check nxplay makes before it reuses a launcher

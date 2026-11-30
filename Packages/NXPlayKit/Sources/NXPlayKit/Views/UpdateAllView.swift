@@ -40,7 +40,7 @@ struct UpdateAllView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if games.isEmpty {
                         Text(
-                            "No game to build: every built game is busy, kept, or without its game files."
+                            "No game to build: every built game is busy, kept, or has nothing to build from."
                         )
                         .foregroundStyle(.secondary)
                     } else {
@@ -114,15 +114,15 @@ struct UpdateAllView: View {
         .font(.callout)
     }
 
-    /// "Skipped: 2 kept builds, 1 without its game files."
+    /// "Skipped: 2 kept builds, 1 with nothing to build from."
     static func skipped(_ skips: (kept: Int, noFiles: Int)) -> String? {
         let parts = [
             skips.kept == 0 ? nil : skips.kept == 1 ? "1 kept build" : "\(skips.kept) kept builds",
             skips.noFiles == 0
                 ? nil
                 : skips.noFiles == 1
-                    ? "1 game without its game files"
-                    : "\(skips.noFiles) games without their game files",
+                    ? "1 game with nothing to build from"
+                    : "\(skips.noFiles) games with nothing to build from",
         ].compactMap(\.self)
         return parts.isEmpty ? nil : "Skipped: " + parts.joined(separator: ", ") + "."
     }

@@ -37,7 +37,7 @@ enum GameBadges {
                     ? BadgeSpec(
                         text: "App out of date", symbol: "arrow.triangle.2.circlepath", color: .orange,
                         help:
-                            "\(app.lastPathComponent) was packed with older nxnative code than the game's build, so Play starts the build. Update Mac App packs it again; a rebuild does it by itself when the game files are there."
+                            "\(app.lastPathComponent) was packed with older nxnative code than the game's build, so Play starts the build. Update Mac App packs it again; a rebuild does it by itself."
                     )
                     : BadgeSpec(
                         text: "App", symbol: "macwindow", color: .teal,

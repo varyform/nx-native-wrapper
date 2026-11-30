@@ -5,7 +5,8 @@
 # usage: nxplay [--rebuild] [--build-only] [--ipa | --mac-app] [--fps] [--fullscreen] [--lang <code>] <game folder> [extra build_ipa_from_nsp.py options...]
 #   --build-only   build (when needed) and save the launcher, without starting the game
 #   (a <title ID>_build/keep file stops nxnative updates from rebuilding that build; --rebuild still does)
-#   --ipa          build the iOS IPA instead, into the game folder (needs the game files)
+#   (without its game files, a game builds from what its build extracted of them, as nxnative can: extract/v*)
+#   --ipa          build the iOS IPA instead, into the game folder
 #   --without-game-files  with --ipa or --device: leave the game's RomFS out of the app (nxnative's --romfs separate).
 #                  It's small, and the game files go into the app's folder on the device once per game version:
 #                  copied there with --device and --install-on (over USB, or devicectl for a small game), by hand
@@ -14,7 +15,7 @@
 #   --sign-p12 <file> --sign-profile <file>  with --ipa: sign the IPA with a .p12 certificate (its password in
 #                  NXPLAY_P12_PASSWORD) and a provisioning profile, instead of leaving it unsigned
 #   --install-on <udid>  with --ipa and --sign-p12: install the signed IPA on the device and start it
-#   --mac-app      pack a standalone Mac app of the game instead, <game name>.app in the game folder (needs the game files);
+#   --mac-app      pack a standalone Mac app of the game instead, <game name>.app in the game folder;
 #                  it keeps its own save in ~/Library/Application Support/nxnative/<title ID>
 #   --device <udid>  install on a device through Xcode instead: prepare the game's Xcode project, build it signed
 #                  with your team (Xcode > Settings > Apple Accounts), install and start it; pass --team-id <id>
@@ -116,6 +117,11 @@ if [[ $# -lt 1 ]]; then
   exit 2
 fi
 game="$(cd "$1" && pwd)"; shift
+# one program of a multi-program application, picked from the game files (nxnative's --program)
+picks_program=0
+for a in "$@"; do
+  if [[ "$a" == --program || "$a" == --program=* ]]; then picks_program=1; fi
+done
 
 # The newest <title ID>_build/start_mac.sh whose Mac host is still there
 find_launcher() {
@@ -394,9 +400,8 @@ update_nxnative() {
   return 1
 }
 
-# A game whose original files were removed to free space (NX Play's Remove Game Files) cannot be rebuilt:
-# after an nxnative update it keeps playing the build it has, rather than failing to rebuild and not starting.
-# A Switch 2 game's files are a NUP, or a dump of it: the layouts nxnative's pack_dump.py takes (its is_dump).
+# The game files nxnative builds from: NSPs, NSZs, XCIs, XCZs or a NUP, or a dump. A Switch 2 game's files are a
+# NUP, or a dump of it: the layouts nxnative's pack_dump.py takes (its is_dump).
 is_dump() {
   local update base=""
   if [[ -f "$game/base/exefs/main.npdm" ]]; then
@@ -422,6 +427,42 @@ has_game_files() {
   return 1
 }
 
+# A game whose files were removed to free space (NX Play's Free Up Space) builds from what its build extracted of
+# them: nxnative takes a build folder as the game (its existing_build_folder: extract/v*, and the DLC it extracted
+# into aoc/), with no keys and nothing to extract again. The build is the launcher's, else the one that extracted the
+# game. Not for one program of a multi-program application (--program, which nxnative picks from the game files), nor
+# with a Switch 2 game's DLC images in aoc/ (nxnative takes those only with the NUP), nor with a checkout from before
+# nxnative could. Without either, a game keeps playing the build it has after an nxnative update, rather than failing
+# to rebuild and not starting.
+extracted_game() {
+  local b="" f v found=0
+  (( ! picks_program )) || return 1
+  grep -q 'def existing_build_folder' "$repo/scripts/build_ipa_from_nsp.py" 2> /dev/null || return 1
+  for f in "$game"/aoc/*.img; do
+    if [[ -f "$f" ]]; then return 1; fi
+  done
+  f="$(find_launcher)"
+  if [[ -n "$f" ]]; then
+    b="$(dirname "$f")"
+  else
+    for f in "$game"/*_build; do
+      [[ -d "$f/extract" ]] || continue
+      [[ -z "$b" ]] || return 1   # two of them: no telling which
+      b="$f"
+    done
+  fi
+  [[ -n "$b" && -d "$b/extract" ]] || return 1
+  # nxnative's scan_existing_build stops on a version folder without its code or image
+  for v in "$b"/extract/v*/; do
+    [[ "$(basename "$v")" =~ ^v(0|[1-9][0-9]*)$ ]] || continue
+    [[ -f "${v}ExeFS/main" && -f "${v}ExeFS/main.npdm" && -f "${v}RomFS.img" ]] || return 1
+    found=1
+  done
+  (( found )) || return 1
+  echo "$b"
+}
+can_build() { has_game_files || extracted_game > /dev/null; }
+
 # The shader chain version nxnative's code at a tree or commit holds (dm/gfx/nvn/dmsh_chain.h): when it changes,
 # every shader is translated again (build_ipa_from_nsp.py's chain_of)
 # empty, never a failure, for a tree the checkout no longer has (a rewritten upstream): it's assigned under set -e
@@ -446,7 +487,7 @@ ask_update() {
   launcher="$(find_launcher)"
   [[ -n "$launcher" ]] || return 0
   build="$(dirname "$launcher")"
-  [[ ! -f "$build/keep" ]] && has_game_files || return 0
+  [[ ! -f "$build/keep" ]] && can_build || return 0
   built="$(sed -n 's/^# nxnative tree //p' "$launcher")"
   [[ -n "$built" ]] || return 0
   fetch_nxnative 2> /dev/null || true
@@ -724,7 +765,20 @@ fi
 dlc_list() { local f; for f in "$1"/*.img; do [[ -f "$f" ]] && printf '%s %s\n' "$(basename "$f")" "$(stat -f %z "$f")"; done; true; }
 dlc_changed() { [[ "$(dlc_list "$game/aoc")" != "$(dlc_list "$1/external-dlc/aoc")" ]]; }
 
+# What every build reads the game from: the game folder, else the build that extracted the game (extracted_game);
+# empty when there's neither
+from="$game"
+if ! has_game_files; then from="$(extracted_game || true)"; fi
+no_game_files="no game files (NSP, NSZ, XCI, XCZ, NUP) in $game to build from, and its build can't build from what it extracted; put them back to build"
+if [[ -z "$from" ]] && { (( ipa || mac_app )) || [[ -n "$device" ]]; }; then
+  warn "nxplay: $no_game_files"
+  exit 1
+fi
+
 play_shaders_note() {
+  if [[ "$from" != "$game" ]]; then
+    say "nxplay: no game files: building from what ${from#"$game"/} extracted of them"
+  fi
   if (( play_shaders_count )); then
     say "nxplay: adding the shaders the game compiled while playing ($play_shaders_count in ${play_shaders[1]#"$game"/}, nxnative's --glslc-play)"
   fi
@@ -885,7 +939,7 @@ if [[ $ipa -eq 1 ]]; then
   sign_work=""
   trap 'rm -f "$ipa_out" "$ipa_t0"; [[ -n "$sign_work" ]] && { security delete-keychain "$sign_work/sign.keychain-db" 2> /dev/null; rm -rf "$sign_work"; }' EXIT
   play_shaders_note
-  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$game" -k "$keys" ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$ipa_out"
+  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$ipa_out"
   status="${PIPESTATUS[0]}"
   (( status == 0 )) || exit "$status"
   image=""
@@ -936,7 +990,7 @@ pack_app() {
   out="$(mktemp -t nxplay-macapp)"
   eshop_icon "$@"
   play_shaders_note
-  pack() { (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$game" -k "$keys" --platform mac-app ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} "$@") 2>&1 | tee "$out"; return "${PIPESTATUS[0]}"; }
+  pack() { (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" --platform mac-app ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} "$@") 2>&1 | tee "$out"; return "${PIPESTATUS[0]}"; }
   if ! pack "$@"; then
     # a game whose shader pairs leave no pipeline base (ANIMAL WELL) stops pso_offline.py with an error instead of
     # "no archive": pack the app without one (--gpu none); it builds what it needs on its first start
@@ -972,7 +1026,7 @@ if [[ -n "$device" ]]; then
   prepare_out="$(mktemp -t nxplay-xcode)"
   trap 'rm -f "$prepare_out"' EXIT
   play_shaders_note
-  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$game" -k "$keys" --prepare-xcode ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$prepare_out"
+  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" --prepare-xcode ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$prepare_out"
   status="${PIPESTATUS[0]}"
   (( status == 0 )) || exit "$status"
   image=""
@@ -1334,14 +1388,9 @@ if [[ $rebuild -eq 1 && $explicit_rebuild -eq 0 ]]; then
   fi
 fi
 
-if [[ $rebuild -eq 1 ]] && ! has_game_files; then
-  if [[ $explicit_rebuild -eq 0 && -n "$(find_launcher)" ]]; then
-    say "nxplay: no game files (NSP, NSZ, XCI, XCZ, NUP) to rebuild from: playing the current build, without these nxnative changes"
-    rebuild=0
-  else
-    warn "nxplay: no game files (NSP, NSZ, XCI, XCZ, NUP) in $game to build from; put them back to rebuild"
-    exit 1
-  fi
+if [[ $rebuild -eq 1 && -z "$from" && $explicit_rebuild -eq 0 && -n "$(find_launcher)" ]]; then
+  say "nxplay: no game files (NSP, NSZ, XCI, XCZ, NUP) to rebuild from, and its build can't build from what it extracted: playing the current build, without these nxnative changes"
+  rebuild=0
 fi
 
 if [[ $rebuild -eq 0 ]]; then
@@ -1351,6 +1400,11 @@ if [[ $rebuild -eq 0 ]]; then
     relocate "$launcher"
     start "$launcher"
   fi
+fi
+
+if [[ -z "$from" ]]; then
+  warn "nxplay: $no_game_files"
+  exit 1
 fi
 
 log="$(mktemp -t nxplay)"
@@ -1370,7 +1424,7 @@ fi
 build_t0=$SECONDS
 play_shaders_note
 
-(cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$game" -k "$keys" --platform mac ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} "$@") | tee "$log"
+(cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" --platform mac ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} "$@") | tee "$log"
 
 # The run command is the message after "done: the game runs on the Mac with this command": a say event's msg in
 # JSON, else the next line, without the bar's carriage-return redraws in front of it

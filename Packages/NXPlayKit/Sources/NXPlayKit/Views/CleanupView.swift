@@ -201,7 +201,7 @@ public struct CleanupView: View {
         var text = "Deleted for good, not moved to the Trash."
         if kinds.contains(.gameFiles) {
             text +=
-                " Without its game files a game can't be rebuilt: it keeps its current build when nxnative updates, and Install on Device and Build IPA need the files back. If this folder holds your only copy of a game, keep a backup elsewhere."
+                " Without its game files, a game builds from what its build extracted of them: nxnative updates, Build IPA and Install on Device go on as before, but a new update or DLC of the game needs them back. If this folder holds your only copy of a game, keep a backup elsewhere."
         }
         if kinds.contains(.shaderCaches) {
             text +=

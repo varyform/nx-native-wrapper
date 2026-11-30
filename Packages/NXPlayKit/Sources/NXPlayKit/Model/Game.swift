@@ -35,6 +35,10 @@ public struct Game: Identifiable, Hashable, Sendable {
     public var macAppURL: URL? = nil
     /// The game files are there to build from: NSPs, NSZs, XCIs, XCZs or a NUP, or a dump.
     public let hasPackages: Bool
+    /// The build holds the whole game it extracted (`extract/v*` with its code and RomFS image), which nxnative builds
+    /// from when the game files are gone (nxplay's extracted_game). Not with a Switch 2 game's DLC images in `aoc/`,
+    /// which nxnative takes only with the NUP.
+    public var canBuildFromBuild = false
     /// nxnative builds the game from one NUP file, as it can a Switch 2 game (GameNUP).
     public var isNUP = false
     /// nxnative builds the game from a dump of it, as it can a Switch 2 game: no icon or name of its own (GameDump).
@@ -64,9 +68,9 @@ public struct Game: Identifiable, Hashable, Sendable {
     public var isSwitch2: Bool { titleID?.hasPrefix("04") == true }
     public var isExtracted: Bool { state != .notExtracted }
     public var canExtract: Bool { state == .notExtracted && hasPackages && !isCopying }
-    /// Builds read the game files: a rebuild, the IPA and Install on Device (which also starts from the NSPs).
-    public var canBuildFromFiles: Bool { hasPackages && !isCopying }
-    /// The IPA build starts from the NSPs, whatever the Mac build left.
+    /// Builds read the game files, or without them what the build extracted of them: a rebuild, the IPA and Install
+    /// on Device.
+    public var canBuildFromFiles: Bool { (hasPackages || canBuildFromBuild) && !isCopying }
     public var canBuildIPA: Bool { canBuildFromFiles }
 
     /// A game that works can be kept from automatic rebuilds: it needs a build that plays.

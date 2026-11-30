@@ -7,6 +7,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 ### Added
 
 - **Move to Trash** for a mod, in its row's context menu in Game Settings. Its folder goes to the Trash, where Finder can put it back, and out of `Mods/order.txt`, so a folder of the same name added later starts on and last like any new mod. A mod that's on stays while its game plays or builds. On a volume without a Trash the mod stays too, and NX Play says why: it never deletes a mod for good.
+- **A game whose game files were deleted** (Free Up Space) still rebuilds, from what its build extracted of them, as nxnative now can: nxnative updates, Update All Builds, Update Mac App, Install on Device and Build IPA work as before, with no keys needed. Its files are needed again only for a new update or DLC of the game, for one program of a multi-program collection, or for a Switch 2 game with DLC images in `aoc/`.
 
 ## 2.6.2 — 2026-11-27
 
