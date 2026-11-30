@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.7.0 — 2026-11-30
+
 ### Added
 
 - **Move to Trash** for a mod, in its row's context menu in Game Settings. Its folder goes to the Trash, where Finder can put it back, and out of `Mods/order.txt`, so a folder of the same name added later starts on and last like any new mod. A mod that's on stays while its game plays or builds. On a volume without a Trash the mod stays too, and NX Play says why: it never deletes a mod for good.
