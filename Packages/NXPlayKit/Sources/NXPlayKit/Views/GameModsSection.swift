@@ -4,6 +4,7 @@ import SwiftUI
 struct GameModsSection: View {
     let game: Game
     @Environment(Library.self) private var library
+    @State private var trashProblem: String?
 
     var body: some View {
         let mods = library.gameMods[game.id] ?? []
@@ -28,6 +29,15 @@ struct GameModsSection: View {
                     .disabled(index == mods.count - 1)
                     Divider()
                     Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([mod.folder]) }
+                    Divider()
+                    Button("Move to Trash", role: .destructive) {
+                        do {
+                            try library.trashMod(mod.name, for: game)
+                        } catch {
+                            trashProblem = "\u{201C}\(mod.name)\u{201D} stays where it is: \(error.localizedDescription)"
+                        }
+                    }
+                    .disabled(!library.canTrashMod(mod, for: game))
                 }
             }
             if mods.isEmpty {
@@ -48,6 +58,14 @@ struct GameModsSection: View {
             )
             .font(.caption)
             .foregroundStyle(.secondary)
+        }
+        .alert(
+            "Couldn\u{2019}t Move to Trash",
+            isPresented: Binding(get: { trashProblem != nil }, set: { if !$0 { trashProblem = nil } })
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(trashProblem ?? "")
         }
         // while the window is open, a mod added, removed or changed in Finder shows at once
         .task(id: game.id) {
