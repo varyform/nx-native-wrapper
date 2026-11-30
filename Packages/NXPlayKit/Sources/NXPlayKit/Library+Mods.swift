@@ -34,6 +34,28 @@ extension Library {
         saveMods(mods, for: game)
     }
 
+    /// A mod that's on stays while the game is busy: a play reads its files and prepares its code plugins in its
+    /// folder, and may build first.
+    public func canTrashMod(_ mod: GameMod, for game: Game) -> Bool {
+        !(mod.isOn && isBusy(game))
+    }
+
+    /// Moves a mod's folder to the Trash, where it can be put back, and leaves it out of the order file, so a folder
+    /// of the same name added later starts on and last like any new mod. Nothing changes when it can't go (a volume
+    /// without a Trash): NX Play never deletes a mod for good. The error is the caller's to show, as Game Settings is
+    /// a sheet and the library's own alert would wait until it closes.
+    public func trashMod(
+        _ name: String, for game: Game,
+        remove: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    ) throws {
+        guard var mods = gameMods[game.id], let index = mods.firstIndex(where: { $0.name == name }),
+            canTrashMod(mods[index], for: game)
+        else { return }
+        try remove(mods[index].folder)
+        mods.remove(at: index)
+        saveMods(mods, for: game)
+    }
+
     private func saveMods(_ mods: [GameMod], for game: Game) {
         gameMods[game.id] = mods
         do {
