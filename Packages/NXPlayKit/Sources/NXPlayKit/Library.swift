@@ -894,10 +894,14 @@ public final class Library {
         jobs[game.id] = job
         if select { selection = game.id }
         if kind == .play {
-            // macOS asks NX Play, the app that starts the game, for the microphone: before the game, not in it
-            if Self.wantsMicrophone(command.environment) {
+            // macOS asks NX Play, the app that starts the game, for the microphone and Bluetooth: before the game,
+            // not in it
+            let microphone = Self.wantsMicrophone(command.environment)
+            let bluetooth = Self.wantsBluetooth(command.environment)
+            if microphone || bluetooth {
                 Task { [weak self] in
-                    await self?.askForMicrophone(job)
+                    if microphone { await self?.askForMicrophone(job) }
+                    if bluetooth { await self?.askForBluetooth(job) }
                     job.start()
                 }
             } else {

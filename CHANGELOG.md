@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **Switch 2 controllers** (Joy-Con 2, Pro Controller 2) in a game played from NX Play. macOS asks the app that starts a game for Bluetooth, so NX Play now gives it a reason and asks for access before the first play with the setting on. A game without a Mac app keeps them off, since nxnative's host takes them only inside an app; the log now says so and to use Make Mac App.
+
 ## 2.9.0 — 2026-12-01
 
 ### Added

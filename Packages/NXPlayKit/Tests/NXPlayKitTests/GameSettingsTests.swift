@@ -150,6 +150,13 @@ import Testing
         #expect(!Library.wantsMicrophone(["DM_MIC_GAIN": "4"]))
     }
 
+    /// And for Bluetooth only with the Switch 2 controllers setting on (nxnative's DM_SW2).
+    @Test func onlyTheSwitch2ControllersSettingAsksForBluetooth() {
+        #expect(Library.wantsBluetooth(["DM_SW2": "1"]))
+        #expect(!Library.wantsBluetooth(["DM_SW2": "0"]) && !Library.wantsBluetooth(["DM_SW2": ""]))
+        #expect(!Library.wantsBluetooth(["DM_SW2_MOTION": "0"]) && !Library.wantsBluetooth([:]))
+    }
+
     /// A build that sets no frame rate gets NX Play's 60 or 120 fps: each game's own, kept in NX Play, a play in
     /// display mode.
     @Test func aFrameRateForAGameWithoutOneIsItsOwnChoice() throws {

@@ -225,6 +225,18 @@ app_is_current() {
   fi
 }
 
+# Switch 2 controllers (nxnative's DM_SW2) need Bluetooth, which nxnative's host turns on only inside a Mac app whose
+# Info.plist says why it uses it (pad_switch2_apple.m): a play of the build, or through an app packed before nxnative
+# wrote that, has them off. $1: the app, or nothing when the build plays.
+sw2_note() {
+  [[ -n "${DM_SW2:-}" && "$DM_SW2" != 0 ]] || return 0
+  if [[ -z "$1" ]]; then
+    say "nxplay: Switch 2 controllers stay off when the game plays without its Mac app (they need the app's Bluetooth access): Make Mac App, then play again"
+  elif ! plist "$1" NSBluetoothAlwaysUsageDescription > /dev/null; then
+    say "nxplay: Switch 2 controllers stay off: $(basename "$1") was packed before nxnative let a Mac app use Bluetooth (Update Mac App packs it again)"
+  fi
+}
+
 # The app opened from Finder or the Dock keeps its save in ~/Library/Application Support/nxnative/<title ID>/save,
 # until nxnative's dataFolder (seedds/nxnative#460). Its launcher reads that folder's env.txt, and a variable there
 # that the launch environment leaves unset wins over its own folder: pointed at the game's save and cheats, a start
@@ -1182,9 +1194,10 @@ start() {
   save="$(play_save "$1")"
   app="$(find_app)"
   if [[ -n "$app" ]]; then
-    if app_is_current "$app" "$1"; then start_app "$app" "$1" "$save"; fi
+    if app_is_current "$app" "$1"; then sw2_note "$app"; start_app "$app" "$1" "$save"; fi
     say "nxplay: $(basename "$app") was packed with older nxnative code than this build: playing the build (Make Mac App packs it again)"
   fi
+  sw2_note ""
   # the launcher sets DM_LANG and DM_SAVE inline, which beats the environment: swap the language in its command, and
   # take its save out for another one, given in the environment
   local cmd

@@ -17,6 +17,10 @@
     <!-- a game's Microphone setting (nxnative's DM_MIC): macOS asks the app that starts the game, NX Play -->
     <key>NSMicrophoneUsageDescription</key>
     <string>Games with the Microphone setting on hear your microphone, when you play them from NX Play.</string>
+    <!-- a game's Switch 2 controllers setting (nxnative's DM_SW2): macOS asks the app that starts the game, NX Play,
+         and nxnative's docs say macOS ends a process that scans without a reason given -->
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Games with the Switch 2 controllers setting on connect to Joy-Con 2 and the Pro Controller 2 over Bluetooth, when you play them from NX Play.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>NX Play finds your other Macs on the local network to build games there, and your iPhone or iPad finds this Mac to list your games and install them there.</string>
   </dict>
