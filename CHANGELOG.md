@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **Add Mod from Archive…** in Game Settings › Mods: pick the `.zip`, `.7z` or `.rar` a mod comes in, and NX Play unpacks it with macOS's `tar` into a hidden folder of the game's `Mods` folder, finds the mod (at the top, inside a folder or in Atmosphère's `atmosphere/contents/<title ID>` layout) and moves it into a folder of its own, named after the archive or that folder, with a number added when the name is taken. An archive holding several mods side by side is a pack of alternatives: they all go in, off, to turn on the one you want. A mod with code plugins (`exefs/subsdk<N>`) names them and asks before it goes in, as they run inside the game with your access to your files. An archive with a `..` or absolute path, or anything that isn't a plain file or folder (a symbolic link), is refused whole, so nothing lands outside the `Mods` folder.
+
 ## 2.10.0 — 2026-12-01
 
 ### Added

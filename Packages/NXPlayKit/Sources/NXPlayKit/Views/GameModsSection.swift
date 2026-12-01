@@ -41,13 +41,16 @@ struct GameModsSection: View {
                 }
             }
             if mods.isEmpty {
-                Text("No mods yet. Put each one in a folder of its own in the game\u{2019}s Mods folder.")
-                    .foregroundStyle(.secondary)
+                Text(
+                    "No mods yet. Add one from its archive, or put each one in a folder of its own in the game\u{2019}s Mods folder."
+                )
+                .foregroundStyle(.secondary)
             }
         } header: {
             HStack {
                 Text("Mods")
                 Spacer()
+                ModArchiveButton(game: game)
                 Button("Open Mods Folder") { openFolder() }
                     .buttonStyle(.link)
                     .font(.callout)
@@ -67,8 +70,10 @@ struct GameModsSection: View {
         } message: {
             Text(trashProblem ?? "")
         }
+        .modArchiveAlerts(for: game)
         // while the window is open, a mod added, removed or changed in Finder shows at once
         .task(id: game.id) {
+            library.removeModLeftovers(for: game)
             await library.loadMods(for: game)
             for await _ in library.modsChanges(for: game) { await library.loadMods(for: game) }
         }

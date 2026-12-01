@@ -109,6 +109,10 @@ public final class Library {
     /// Each game's mods as Game Settings last read them, and their files once counted (Library+Mods.swift).
     public internal(set) var gameMods: [Game.ID: [GameMod]] = [:]
     public internal(set) var modFiles: [Game.ID: [String: GameModFiles]] = [:]
+    /// Add Mod from Archive… by game, and the unpack folders in use, which a sweep of leftovers keeps
+    /// (Library+ModArchive.swift).
+    var modArchives: [Game.ID: ModArchive.Status] = [:]
+    @ObservationIgnored var modStagings: Set<URL> = []
     /// Build shaders with this Mac's Metal compiler when nxnative tested another (its --allow-other-metal):
     /// off by default, as nxnative's; a newer Xcode than nxnative's tested one stops every build otherwise.
     public var allowOtherMetal: Bool {

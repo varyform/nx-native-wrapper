@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 @MainActor
 enum PathPicker {
@@ -12,6 +13,16 @@ enum PathPicker {
             let url = URL(filePath: (path as NSString).expandingTildeInPath)
             panel.directoryURL = directory ? url : url.deletingLastPathComponent()
         }
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    /// One file of these types.
+    static func choose(fileOf types: [UTType]) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = types
         return panel.runModal() == .OK ? panel.url : nil
     }
 }

@@ -90,7 +90,13 @@ public enum GameMods {
     }
 
     static func save(_ mods: [GameMod], in folder: URL) throws {
-        let lines = mods.map { "\($0.isOn ? "on" : "off")\t\($0.name)" }
+        try save(order: mods.map { ($0.name, $0.isOn) }, in: folder)
+    }
+
+    /// The order file for mods by name, which can list a folder before it's there: Add Mod from Archive… lists its
+    /// mods first, so a pack of alternatives never shows on.
+    static func save(order: [(name: String, on: Bool)], in folder: URL) throws {
+        let lines = order.map { "\($0.on ? "on" : "off")\t\($0.name)" }
         let text =
             "# NX Play: the order the mods load in, the first winning a file two of them change; off is not loaded\n"
             + lines.joined(separator: "\n") + "\n"
@@ -127,17 +133,20 @@ public enum GameMods {
             plugins: names, codeRoot: names.isEmpty ? nil : place?.0, hasOtherCode: other, otherTitle: otherTitle)
     }
 
-    /// exlaunch's plugin names, as the host takes them (is_subsdk_name): subsdk and a number, under 16 characters.
+    /// The code plugins in a place's `exefs` folder, in number order.
     static func plugins(in place: URL) -> [String] {
         GameScanner.children(of: place.appending(path: "exefs", directoryHint: .isDirectory))
-            .filter { url in
-                let name = url.lastPathComponent
-                return name.count < 16 && name.hasPrefix("subsdk") && name.count > 6
-                    && name.dropFirst(6).allSatisfy { $0.isASCII && $0.isNumber }
-                    && (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
-            }
+            .filter(isPlugin)
             .map(\.lastPathComponent)
             .sorted { Int($0.dropFirst(6)) ?? 0 < Int($1.dropFirst(6)) ?? 0 }
+    }
+
+    /// exlaunch's plugin names, as the host takes them (is_subsdk_name): subsdk and a number, under 16 characters.
+    static func isPlugin(_ url: URL) -> Bool {
+        let name = url.lastPathComponent
+        return name.count < 16 && name.hasPrefix("subsdk") && name.count > 6
+            && name.dropFirst(6).allSatisfy { $0.isASCII && $0.isNumber }
+            && (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
     }
 
     private static func isTitleID(_ name: String) -> Bool {
