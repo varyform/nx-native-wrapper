@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.8.0 — 2026-12-01
+
 ### Added
 
 - **Controllers work while another app is in front** in Settings › Games › Controllers, off by default. A game keeps its controllers, and keeps running, when you switch to another app with its window still in view, for playing beside a guide or a video. The keyboard and mouse go to the app in front, and minimizing the game still pauses it. It needs a game built with nxnative from 2026-12-01 on (its DM_PAD_BACKGROUND, with DM_FOCUS_KEEP for games that pause out of focus).
