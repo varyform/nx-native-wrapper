@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.9.0 — 2026-12-01
+
 ### Added
 
 - **Builds list** beside the log: the build running, the builds waiting their turn and the ones finished since NX Play opened. Picking one selects its game and shows its output. Drag a waiting build to change its turn, or use **Build Next**, **Remove from Queue** or **Cancel Build** in its context menu. **Clear** takes the finished builds off the list, and each game keeps its log. While builds wait for the power adapter, the status bar and Console Mode name the next one to start, no longer the first by name.
