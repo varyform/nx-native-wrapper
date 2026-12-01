@@ -303,7 +303,7 @@ Environment variables: `NXNATIVE` (the nxnative checkout; default `./nxnative`, 
 | ⌃⌘F | Toggle full screen |
 | ⌘Q | Quit the game |
 
-Controllers are detected automatically, with buttons by position (right A, bottom B, top X, left Y). Extra controllers become extra players for local co-op, in the order they connected. **Settings › Games › Controllers** can make the keyboard a player of its own or every controller player 1. Once a game built with a recent nxnative offers it, **Press a button to join** lets players choose their numbers instead: a controller becomes a player at its first button press, taking the lowest player free. Press on every controller before the game asks how many play.
+Controllers are detected automatically, with buttons by position (right A, bottom B, top X, left Y). Extra controllers become extra players for local co-op, in the order they connected. **Settings › Games › Controllers** can make the keyboard a player of its own or every controller player 1. Once a game built with a recent nxnative offers it, **Press a button to join** lets players choose their numbers instead: a controller becomes a player at its first button press, taking the lowest player free. Press on every controller before the game asks how many play. **Controllers work while another app is in front** keeps a game's controllers, and the game running, when you switch to another app with the game's window still in view: the keyboard and mouse go to the app in front, and minimizing the game still pauses it (a game built with nxnative from 2026-12-01 on).
 
 ## Troubleshooting
 

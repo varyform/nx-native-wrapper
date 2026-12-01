@@ -41,6 +41,7 @@ public final class Library {
         static let cloudSaves = "cloudSaves"
         static let consoleMode = "consoleMode"
         static let controllerPlayers = "controllerPlayers"
+        static let controllersInBackground = "controllersInBackground"
         static let globalSettings = "globalSettings"
         static let saveChoices = "appSaveChoices"
         static let updateBeforePlay = "updateBeforePlay"
@@ -86,6 +87,12 @@ public final class Library {
             defaults.set(controllerPlayers.rawValue, forKey: Keys.controllerPlayers)
             applyControllerPlayers()
         }
+    }
+
+    /// Controllers stay the game's while another app is in front (DM_PAD_BACKGROUND), and the game keeps running
+    /// (DM_FOCUS_KEEP): without the second, games that pause out of focus would sit still with their controllers.
+    public var controllersInBackground: Bool {
+        didSet { defaults.set(controllersInBackground, forKey: Keys.controllersInBackground) }
     }
 
     private func applyControllerPlayers() {
@@ -355,6 +362,7 @@ public final class Library {
             defaults.string(forKey: Keys.controllerPlayers).flatMap(
                 ControllerPlayers.init(rawValue:))
             ?? .each
+        controllersInBackground = defaults.bool(forKey: Keys.controllersInBackground)
         globalChoices = Self.loadGlobalChoices(defaults)
         updateBeforePlay =
             defaults.string(forKey: Keys.updateBeforePlay).flatMap(UpdateBeforePlay.init(rawValue:))
@@ -1072,7 +1080,7 @@ public final class Library {
                 ? UpdateBeforePlay.current.rawValue : updateBeforePlay.rawValue
             environment["NXPLAY_NVN_RUNTIME"] = translatesMissingShaders ? "1" : "0"
             modsEnvironment(for: game).forEach { environment[$0.key] = $0.value }
-            Self.controllerEnvironment(controllerPlayers).forEach { environment[$0.key] = $0.value }
+            Self.controllerEnvironment(controllerPlayers, inBackground: controllersInBackground).forEach { environment[$0.key] = $0.value }
         case .install(let device):
             let request = PackRequest(target: .device(device), signing: .xcodeTeam)
             guard let packed = packArguments(request, game: game, lang: lang, environment: &environment) else {
@@ -1085,11 +1093,13 @@ public final class Library {
         return NXPlayCommand(script: script, arguments: arguments, environment: environment)
     }
 
-    /// nxnative's switches for the players setting, each said either way so the shell's environment can't decide.
-    static func controllerEnvironment(_ players: ControllerPlayers) -> [String: String?] {
+    /// nxnative's switches for the controller settings, each said either way so the shell's environment can't decide.
+    static func controllerEnvironment(_ players: ControllerPlayers, inBackground: Bool = false) -> [String: String?] {
         [
             "DM_PAD_MERGE": players == .merged ? "1" : "0",
             "DM_KBD_PLAYER": players == .keyboardOwn ? "own" : nil,
+            "DM_PAD_BACKGROUND": inBackground ? "1" : "0",
+            "DM_FOCUS_KEEP": inBackground ? "1" : "0",
         ]
     }
 

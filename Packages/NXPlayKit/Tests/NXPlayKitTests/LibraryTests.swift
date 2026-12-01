@@ -343,21 +343,30 @@ import Testing
             Gamepad.numbers(count: 8, merged: false, keyboardOwnPlayer: true).last == .some(nil))
 
         // each said either way, so the shell's environment can't decide
+        let inFront: [String: String?] = ["DM_PAD_BACKGROUND": "0", "DM_FOCUS_KEEP": "0"]
         #expect(
-            Library.controllerEnvironment(.each) == ["DM_PAD_MERGE": "0", "DM_KBD_PLAYER": nil])
+            Library.controllerEnvironment(.each)
+                == inFront.merging(["DM_PAD_MERGE": "0", "DM_KBD_PLAYER": nil]) { $1 })
         #expect(
-            Library.controllerEnvironment(.keyboardOwn) == [
-                "DM_PAD_MERGE": "0", "DM_KBD_PLAYER": "own",
+            Library.controllerEnvironment(.keyboardOwn)
+                == inFront.merging(["DM_PAD_MERGE": "0", "DM_KBD_PLAYER": "own"]) { $1 })
+        #expect(
+            Library.controllerEnvironment(.merged)
+                == inFront.merging(["DM_PAD_MERGE": "1", "DM_KBD_PLAYER": nil]) { $1 })
+        // in the background the game keeps running too, or one that pauses out of focus would sit still
+        #expect(
+            Library.controllerEnvironment(.each, inBackground: true) == [
+                "DM_PAD_MERGE": "0", "DM_KBD_PLAYER": nil, "DM_PAD_BACKGROUND": "1", "DM_FOCUS_KEEP": "1",
             ])
-        #expect(
-            Library.controllerEnvironment(.merged) == ["DM_PAD_MERGE": "1", "DM_KBD_PLAYER": nil])
 
         let defaults = defaults()
         let first = Library(defaults: defaults, isScreenshot: true)
         first.controllerPlayers = .keyboardOwn
         #expect(first.gamepad.keyboardOwnPlayer && !first.gamepad.merged)
+        first.controllersInBackground = true
         let next = Library(defaults: defaults, isScreenshot: true)
         #expect(next.controllerPlayers == .keyboardOwn && next.gamepad.keyboardOwnPlayer)
+        #expect(next.controllersInBackground)
     }
 
     @Test func cloudSavesBecomeTheHostsSwitch() {
