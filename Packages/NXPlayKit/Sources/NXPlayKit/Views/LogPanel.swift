@@ -1,13 +1,27 @@
 import SwiftUI
 
-/// The selected game's last nxplay run: what it is doing and its whole output.
+/// The selected game's last nxplay run: what it is doing and its whole output, with the Builds list on its left
+/// while there are builds to list.
 struct LogPanel: View {
     @Environment(Library.self) private var library
 
+    /// The log's header and the Builds list's, one height so their dividers line up.
+    static let headerHeight = 34.0
+
     var body: some View {
+        HStack(spacing: 0) {
+            if !library.buildRows.isEmpty {
+                BuildQueueList().frame(width: 240)
+                Divider()
+            }
+            output
+        }
+    }
+
+    private var output: some View {
         let game = library.selectedGame
         let job = game.flatMap(library.job(for:))
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             // the header keeps its height; the split view's extra height goes to the output
             header(game: game, job: job)
                 .fixedSize(horizontal: false, vertical: true)
@@ -74,19 +88,11 @@ struct LogPanel: View {
         }
         .controlSize(.small)
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .frame(height: Self.headerHeight)
     }
 
     private func statusText(_ job: Job) -> String {
-        let action =
-            switch job.kind {
-            case .extract: "Extract"
-            case .rebuild: "Rebuild"
-            case .play: "Play"
-            case .pack(let request): request.title
-            case .macApp: "Make Mac App"
-            case .install(let device): "Install on \(device.name)"
-            }
+        let action = job.kind.actionTitle
         let state =
             switch job.status {
             case .queued: "waiting"

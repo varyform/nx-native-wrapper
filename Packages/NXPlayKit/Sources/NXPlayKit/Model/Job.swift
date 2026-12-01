@@ -49,6 +49,8 @@ public final class Job: Identifiable {
     /// The stages that finished without what they make (BuildOutputReader.warnings): a success to look at.
     public internal(set) var warnings: [String] = []
     public internal(set) var log = LogBuffer()
+    /// When it ended: the log's Builds list shows the latest first.
+    public internal(set) var finishedAt: Date?
 
     @ObservationIgnored let command: NXPlayCommand
     @ObservationIgnored var onFinish: ((Job) -> Void)?
@@ -221,6 +223,7 @@ public final class Job: Identifiable {
             log.append([.own("$ " + command.displayLine)])
             received(lines, closed: false)
             self.status = status
+            if !status.isActive { finishedAt = .now }
         }
     #endif
 
@@ -273,6 +276,7 @@ public final class Job: Identifiable {
 
     private func finish(_ status: Status) {
         self.status = status
+        finishedAt = .now
         ask = nil
         try? input?.close()
         input = nil

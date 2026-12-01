@@ -304,7 +304,11 @@ public final class Library {
     @ObservationIgnored var sharedFolderIDs: [URL: String] = [:]
 
     @ObservationIgnored let defaults: UserDefaults
-    @ObservationIgnored private var queue: [Job] = []
+    /// The builds waiting their turn, in the order they start; observed, as the log's Builds list shows that order
+    /// and the player can change it (Library+BuildQueue.swift).
+    var queue: [Job] = []
+    /// Finished builds the player cleared from the Builds list; their logs stay with their games.
+    var clearedBuilds: Set<Job.ID> = []
     @ObservationIgnored private var terminationObserver: (any NSObjectProtocol)?
     /// A disk mounted or ejected: the games of a folder on it come or go (Library+Folders.swift).
     @ObservationIgnored var volumeObservers: [any NSObjectProtocol] = []
@@ -667,11 +671,13 @@ public final class Library {
         return jobs[game.id]
     }
 
-    /// The builds to show progress for (Job.showsProgress), the running ones first, then by game.
+    /// The builds to show progress for (Job.showsProgress): the running ones first, then the waiting ones in their turn.
     public var buildingJobs: [Job] {
-        (Array(jobs.values) + sharedJobs.values).filter(\.showsProgress).sorted {
-            ($0.status == .running ? 0 : 1, $0.game.name) < (
-                $1.status == .running ? 0 : 1, $1.game.name
+        // the waiting ones in the order they start, then another Mac's waiting ones by game
+        let turn = Dictionary(queue.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return (Array(jobs.values) + sharedJobs.values).filter(\.showsProgress).sorted {
+            ($0.status == .running ? 0 : 1, turn[$0.id] ?? Int.max, $0.game.name) < (
+                $1.status == .running ? 0 : 1, turn[$1.id] ?? Int.max, $1.game.name
             )
         }
     }
