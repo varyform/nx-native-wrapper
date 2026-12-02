@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Changed
+
+- Game Settings is split into tabs, one for each kind of setting the game has (Game, Controls, Performance) and one for its mods, instead of one long list.
+
 ## 2.12.0 — 2026-12-02
 
 ### Added

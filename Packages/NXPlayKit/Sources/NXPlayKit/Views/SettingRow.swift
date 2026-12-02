@@ -144,11 +144,25 @@ struct SettingSections<Row: View>: View {
     let settings: [LauncherSetting]
     /// A setting's current value, for sub-settings.
     let current: (LauncherSetting) -> String
+    /// Only this section's rows (Game Settings' tabs), without its heading: the tab names it. A sub-setting still
+    /// follows its parent row in another section.
+    var only: String? = nil
     @ViewBuilder let row: (LauncherSetting) -> Row
     @AppStorage("showsAdvancedGameSettings") private var showsAdvanced = false
 
+    init(
+        settings: [LauncherSetting], only: String? = nil, current: @escaping (LauncherSetting) -> String,
+        @ViewBuilder row: @escaping (LauncherSetting) -> Row
+    ) {
+        self.settings = settings
+        self.only = only
+        self.current = current
+        self.row = row
+    }
+
     var body: some View {
         let shown = settings.filter { setting in
+            guard only == nil || setting.section == only else { return false }
             guard let needs = setting.needs,
                 let parent = settings.first(where: { $0.env == needs.env })
             else {
@@ -156,8 +170,9 @@ struct SettingSections<Row: View>: View {
             }
             return parent.same(current(parent), needs.value)
         }
+        let here = settings.filter { only == nil || $0.section == only }
         // without any basic setting there's nothing to put first: everything shows
-        let hasBasic = settings.contains(where: \.isBasic)
+        let hasBasic = here.contains(where: \.isBasic)
         sections(shown.filter { $0.isBasic || !hasBasic }, in: "basic")
         if hasBasic, shown.contains(where: { !$0.isBasic }) {
             Section {
@@ -181,8 +196,14 @@ struct SettingSections<Row: View>: View {
             if !$0.contains($1) { $0.append($1) }
         }
         return ForEach(names.map { (id: "\(part)/\($0)", name: $0) }, id: \.id) { section in
-            Section(section.name) {
-                ForEach(rows.filter { $0.section == section.name }) { row($0) }
+            if only == nil {
+                Section(section.name) {
+                    ForEach(rows.filter { $0.section == section.name }) { row($0) }
+                }
+            } else {
+                Section {
+                    ForEach(rows.filter { $0.section == section.name }) { row($0) }
+                }
             }
         }
     }

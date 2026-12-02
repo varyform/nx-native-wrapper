@@ -46,6 +46,9 @@ struct GameSettingsSheet: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var loading = true
+    /// The tab shown: a settings section's name or the mods; the first section's when nil.
+    @State private var chosen: String?
+    private static let modsTab = "\u{0}mods"
 
     var body: some View {
         let list = library.settingsLists[game.id]
@@ -57,39 +60,28 @@ struct GameSettingsSheet: View {
                     Text(game.name).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            .padding(20)
+            .padding([.horizontal, .top], 20)
+            .padding(.bottom, 12)
             if loading && list == nil {
                 ProgressView("Reading the game\u{2019}s settings\u{2026}")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                // one tab per section nxnative gives the settings (Game, Controls, Performance), then the mods: one
+                // long list was more scrolling than finding. Drawn as the Settings window's tabs, not a TabView's box
+                SettingsTabBar(tabs: tabs(list), selection: tab)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 8)
+                Divider()
                 Form {
-                    if let list, !list.settings.isEmpty {
-                        SettingSections(
-                            settings: list.settings, current: { library.value($0, for: game) }
-                        ) { setting in
-                            let global = library.globalValue(setting, for: game)
-                            let follows = global ?? setting.defaultValue
-                            SettingRow(
-                                setting: setting, own: library.own(setting, for: game),
-                                follows: follows, followsLabel: "",
-                                resetHelp:
-                                    "Reset to \(global == nil ? "default" : "global"): \(setting.title(for: follows))"
-                            ) { library.setOwn($0, setting, for: game) }
-                        }
+                    if tab.wrappedValue == Self.modsTab {
+                        GameModsSection(game: game)
                     } else {
-                        Section {
-                            Label(
-                                "nxnative lists a game\u{2019}s settings once it\u{2019}s built. Play or rebuild it, then look again.",
-                                systemImage: "slider.horizontal.3"
-                            )
-                            .foregroundStyle(.secondary)
-                        } header: {
-                            Text("No Settings")
-                        }
+                        settings(list, tab.wrappedValue)
                     }
-                    GameModsSection(game: game)
                 }
                 .formStyle(.grouped)
+                // each tab starts at its top
+                .id(tab.wrappedValue)
             }
             if let choice = library.saveChoice(for: game) {
                 SaveChoiceRow(choice: choice) { library.forgetSaveChoice(for: game) }
@@ -115,6 +107,61 @@ struct GameSettingsSheet: View {
         .task {
             _ = await library.loadGameSettings(for: game)
             loading = false
+        }
+    }
+}
+
+extension GameSettingsSheet {
+    /// The settings' sections in the order nxnative lists them; one "Settings" tab saying why there are none.
+    private func sections(_ list: LauncherSettings?) -> [String] {
+        guard let list, !list.settings.isEmpty else { return [Self.noSettings] }
+        return list.settings.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+    }
+
+    private static let noSettings = "Settings"
+
+    /// The tabs, each with the symbol its kind of settings has; a section nxnative adds later gets the sliders.
+    private func tabs(_ list: LauncherSettings?) -> [SettingsTabBar.Tab] {
+        sections(list).map { section in
+            let symbol =
+                switch section {
+                case "Game": "gamecontroller"
+                case "Controls": "dpad"
+                case "Performance": "gauge.with.dots.needle.67percent"
+                default: "slider.horizontal.3"
+                }
+            return SettingsTabBar.Tab(id: section, title: section, symbol: symbol)
+        } + [SettingsTabBar.Tab(id: Self.modsTab, title: "Mods", symbol: "puzzlepiece.extension")]
+    }
+
+    private var tab: Binding<String> {
+        Binding(
+            get: { chosen ?? sections(library.settingsLists[game.id]).first ?? Self.modsTab },
+            set: { chosen = $0 })
+    }
+
+    @ViewBuilder private func settings(_ list: LauncherSettings?, _ section: String) -> some View {
+        if let list, section != Self.noSettings {
+            SettingSections(settings: list.settings, only: section, current: { library.value($0, for: game) }) {
+                setting in
+                let global = library.globalValue(setting, for: game)
+                let follows = global ?? setting.defaultValue
+                SettingRow(
+                    setting: setting, own: library.own(setting, for: game),
+                    follows: follows, followsLabel: "",
+                    resetHelp: "Reset to \(global == nil ? "default" : "global"): \(setting.title(for: follows))"
+                ) { library.setOwn($0, setting, for: game) }
+            }
+        } else {
+            Section {
+                Label(
+                    "nxnative lists a game\u{2019}s settings once it\u{2019}s built. Play or rebuild it, then look again.",
+                    systemImage: "slider.horizontal.3"
+                )
+                .foregroundStyle(.secondary)
+            } header: {
+                Text("No Settings")
+            }
         }
     }
 }
