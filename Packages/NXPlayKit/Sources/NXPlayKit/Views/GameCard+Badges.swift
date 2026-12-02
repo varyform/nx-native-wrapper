@@ -162,7 +162,7 @@ struct ProfileBadges: View {
                 }
                 : nil,
             profile.validated.map { "Regression-checked: \($0)" },
-            "Game › nxnative Notes… has more.",
+            "Game › Get Info has more.",
         ].compactMap(\.self).joined(separator: "\n")
     }
 

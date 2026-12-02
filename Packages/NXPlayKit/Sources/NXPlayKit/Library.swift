@@ -492,8 +492,8 @@ public final class Library {
         watchCopies()
     }
 
-    /// The game whose nxnative notes are shown (Game › nxnative Notes…).
-    public var notesGame: Game?
+    /// The game Game › Get Info shows (Library+GameInfo.swift).
+    public var infoGame: Game?
 
     /// The game Game › Remove Game… asks about (Library+Removal.swift).
     public var removingGame: Game?

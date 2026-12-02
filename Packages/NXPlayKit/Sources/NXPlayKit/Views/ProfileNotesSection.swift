@@ -1,45 +1,32 @@
 import SwiftUI
 
-/// Game › nxnative Notes…: what nxnative says about the game (its stage, the tested list's remark, the regression
+/// Get Info's nxnative section: what nxnative says about the game (its stage, the tested list's remark, the regression
 /// harness's last green run, the opening of its profile's README) and its profile's commits since the build.
-struct ProfileNotesView: View {
+struct ProfileNotesSection: View {
     let game: Game
     @Environment(Library.self) private var library
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let profile = library.profile(game)
-        VStack(alignment: .leading, spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(profile?.name ?? game.name).font(.title2.bold())
-                    if let profile {
-                        facts(profile)
-                        news
-                        if !profile.summary.isEmpty {
-                            Divider()
-                            ChangelogBlocks(changelog: Changelog(markdown: profile.summary))
-                        }
-                    } else {
-                        Text(
-                            "nxnative has no profile for this game: it's packed from one guessed from its files, and may not boot."
-                        )
-                        .foregroundStyle(.secondary)
-                    }
+        VStack(alignment: .leading, spacing: 14) {
+            if let profile = library.profile(game) {
+                facts(profile)
+                news
+                if !profile.summary.isEmpty {
+                    ChangelogBlocks(changelog: Changelog(markdown: profile.summary))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
-            }
-            HStack {
-                if let url = profile?.notesURL {
+                if let url = profile.notesURL {
                     Link("Full Notes on GitHub", destination: url)
                 }
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            } else {
+                Text(
+                    game.titleID == nil
+                        ? "nxnative can tell which game this is once it's extracted."
+                        : "nxnative has no profile for this game: it's packed from one guessed from its files, and may not boot."
+                )
+                .foregroundStyle(.secondary)
             }
-            .padding(20)
         }
-        .frame(width: 600, height: 560)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func facts(_ profile: GameProfile) -> some View {

@@ -49,8 +49,8 @@ public struct RootView: View {
             .sheet(item: Bindable(library).transfer) { transfer in
                 TransferSavesView(transfer: transfer)
             }
-            .sheet(item: Bindable(library).notesGame) { game in
-                ProfileNotesView(game: game)
+            .sheet(item: Bindable(library).infoGame) { game in
+                GameInfoView(game: game)
             }
             .sheet(item: Bindable(library).removingGame) { game in
                 RemoveGameView(game: game)

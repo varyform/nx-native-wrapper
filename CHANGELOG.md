@@ -4,6 +4,14 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- Game › Get Info (⌘I) shows everything about a game in one place: its version, languages, game files, when and with which nxnative commit it was built, and what each part takes on disk, from the game files and build to the saves, mods and Mac app. nxnative's notes on the game are there too.
+
+### Changed
+
+- Game › nxnative Notes… is now part of Get Info.
+
 ## 2.11.0 — 2026-12-02
 
 ### Added
