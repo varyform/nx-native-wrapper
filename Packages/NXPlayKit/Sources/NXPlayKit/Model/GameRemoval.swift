@@ -51,7 +51,7 @@ public struct GameRemoval: Sendable {
                 .filter {
                     $0.lastPathComponent.hasPrefix("save") || $0.lastPathComponent == "last_played"
                 }
-                + GameScanner.children(of: build).filter { $0.lastPathComponent == "cheats" }
+                + GameScanner.children(of: build).filter { ["cheats", "sdmc"].contains($0.lastPathComponent) }
         }
         self.saves = saves
         // what's ours goes whole, but a build whose saves stay: everything in it except them. A build folder linked

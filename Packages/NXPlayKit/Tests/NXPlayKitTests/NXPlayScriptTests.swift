@@ -18,7 +18,7 @@ import Testing
     /// options nxplay looks for (--glslc-play, --aoc-dir).
     static let fakeBuild = """
         # takes --glslc-play and --aoc-dir, as nxplay checks before passing them, and a build folder for the game
-        # (def existing_build_folder)
+        # (def existing_build_folder); bakes mods' --exefs-patches (DM_EXEFS_PATCHES)
         import os, sys
         game = sys.argv[1]
         if game.endswith('_build'): game = os.path.dirname(game)
@@ -28,6 +28,7 @@ import Testing
         open(host, 'w').write('#!/bin/sh\\necho "host ran album=$DM_ALBUM_DIR"\\necho "save=$DM_SAVE"\\n'); os.chmod(host, 0o755)
         open(os.path.join(os.path.dirname(game), 'built'), 'a').write(' '.join(sys.argv[2:]) + '\\n')
         open(os.path.join(os.path.dirname(game), 'from'), 'w').write(sys.argv[1])
+        open(os.path.join(os.path.dirname(game), 'patches'), 'w').write(os.environ.get('DM_EXEFS_PATCHES', '(unset)'))
         # program 1 of a multi-program application, rebuilt with it
         p1 = os.path.join(game, '0100000000001001_build')
         if os.path.isdir(p1): open(os.path.join(p1, 'rebuilt'), 'w').write('new')

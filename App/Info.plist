@@ -13,6 +13,9 @@
     <array>
       <string>_nxplay._tcp</string>
       <string>_nxplay-mac._tcp</string>
+      <!-- a game's LAN play (nxnative's DM_NETWORK=lan) finds the other players' games by this type, and macOS holds
+           the app that started the game, NX Play, to its list (dm/host/dm_lan_peers.h) -->
+      <string>_http._tcp</string>
     </array>
     <!-- a game's Microphone setting (nxnative's DM_MIC): macOS asks the app that starts the game, NX Play -->
     <key>NSMicrophoneUsageDescription</key>
@@ -22,6 +25,6 @@
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>Games with the Switch 2 controllers setting on connect to Joy-Con 2 and the Pro Controller 2 over Bluetooth, when you play them from NX Play.</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>NX Play finds your other Macs on the local network to build games there, and your iPhone or iPad finds this Mac to list your games and install them there.</string>
+    <string>NX Play finds your other Macs on the local network to build games there, and your iPhone or iPad finds this Mac to list your games and install them there. Games with LAN play find the other players on your network.</string>
   </dict>
 </plist>

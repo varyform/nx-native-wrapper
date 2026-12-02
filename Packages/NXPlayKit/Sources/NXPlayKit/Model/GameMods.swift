@@ -6,8 +6,10 @@ import Foundation
 /// wins a file two change and a mod can add files. No rebuild: it takes effect at the next start, on the Mac only.
 /// A mod's code plugins (`exefs/subsdk<N>`, exlaunch's) load on the Mac once nxnative's scripts/prepare_mod.py has
 /// rewritten them into `exefs/nxnative/`, which nxplay does before a play; the host finds them beside the RomFS folder
-/// the overlay lists (dm/host/hle_exl.c). Code that replaces the game's own (`exefs/main`, `exefs_patches`) can't work,
-/// as nxnative rewrites the game's code when it builds it.
+/// the overlay lists (dm/host/hle_exl.c). Its ExeFS code patches (`*.ips`, `*.pchtxt`, as Atmosphère's
+/// `exefs_patches/<name>/` holds them) are baked into the game's code when nxnative builds it (DM_EXEFS_PATCHES), so
+/// turning one on or off rebuilds the game at its next play. Code that replaces the game's own (`exefs/main`) can't
+/// work, as nxnative rewrites the game's code when it builds it.
 public struct GameMod: Identifiable, Equatable, Sendable {
     public enum Problem: Equatable, Sendable {
         /// Neither files nor code plugins at any of the layouts mods come in.
@@ -26,15 +28,19 @@ public struct GameMod: Identifiable, Equatable, Sendable {
     public let plugins: [String]
     /// The folder whose `exefs` holds the plugins, with a RomFS folder or none.
     public let codeRoot: URL?
-    /// It changes the game's own code (`exefs/main`, `exefs_patches`), which nxnative can't use.
+    /// It replaces the game's own code (`exefs/main`), which nxnative can't use.
     public let hasOtherCode: Bool
     /// The title ID its layout names, when that's another game's (a mod for another release).
     public let otherTitle: String?
+    /// Its folders of ExeFS code patches, which nxnative bakes into the game's code when it builds it.
+    public internal(set) var patches: [URL] = []
     public var id: String { name }
 
     public var problem: Problem? {
-        guard let path = overlayPath else { return .noRomFS }
-        return path.contains(":") ? .colonInPath : nil
+        let paths = [overlayPath].compactMap(\.self) + patches.map(\.path)
+        guard !paths.isEmpty else { return .noRomFS }
+        // nxnative splits DM_ROMFS_OVERLAY and DM_EXEFS_PATCHES at colons
+        return paths.contains { $0.contains(":") } ? .colonInPath : nil
     }
 
     /// What DM_ROMFS_OVERLAY lists for it: its RomFS, or for code alone where the RomFS would be, which the host
@@ -114,17 +120,50 @@ public enum GameMods {
             .sorted { ($0.1 == nil || $0.1 == own ? 0 : 1) < ($1.1 == nil || $1.1 == own ? 0 : 1) }.first
         let place = found ?? coded
         let names = place.map { plugins(in: $0.0) } ?? []
-        // code nxnative can't use: one that replaces the game's, or Atmosphère's patches to it
+        // code nxnative can't use: one that replaces the game's
         let other =
             places.contains { GameScanner.isDirectory($0.0.appending(path: "exefs")) && plugins(in: $0.0).isEmpty }
             || places.contains { FileManager.default.fileExists(atPath: $0.0.appending(path: "exefs/main").path) }
-            || GameScanner.isDirectory(folder.appending(path: "atmosphere/exefs_patches"))
-            || GameScanner.isDirectory(folder.appending(path: "exefs_patches"))
         let otherTitle = place?.1.flatMap { $0 == own || own == nil ? nil : $0 }
         return GameMod(
             name: folder.lastPathComponent, folder: folder,
             romfs: found.map { $0.0.appending(path: "romfs", directoryHint: .isDirectory) }, isOn: on,
-            plugins: names, codeRoot: names.isEmpty ? nil : place?.0, hasOtherCode: other, otherTitle: otherTitle)
+            plugins: names, codeRoot: names.isEmpty ? nil : place?.0, hasOtherCode: other, otherTitle: otherTitle,
+            patches: patchFolders(in: folder))
+    }
+
+    /// The folders holding ExeFS code patches, as nxnative takes them (dm/tools/exefs_patch.py): `*.ips` or `*.pchtxt`
+    /// files directly in them, and no module beside them, which it refuses. Atmosphère's `exefs_patches/<name>/`, the
+    /// mod's own folder or one in it, a few levels deep; not inside a RomFS or an exefs, which hold other things.
+    static func patchFolders(in folder: URL) -> [URL] {
+        var found: [URL] = []
+        func visit(_ dir: URL, depth: Int) {
+            let children = GameScanner.children(of: dir)
+            let names = children.map { $0.lastPathComponent.lowercased() }
+            if names.contains(where: { $0.hasSuffix(".ips") || $0.hasSuffix(".pchtxt") }),
+                !names.contains(where: isModuleName)
+            {
+                found.append(dir)
+            }
+            guard depth < 4 else { return }
+            for child in children where GameScanner.isDirectory(child) {
+                if ["romfs", "exefs"].contains(child.lastPathComponent.lowercased()) { continue }
+                visit(child, depth: depth + 1)
+            }
+        }
+        visit(folder, depth: 0)
+        return found.sorted { $0.path < $1.path }
+    }
+
+    /// A game module's file name, which nxnative won't bake patches beside (exefs_patch.is_module_file).
+    private static func isModuleName(_ name: String) -> Bool {
+        ["main", "main.npdm", "sdk", "rtld"].contains(name)
+            || (name.hasPrefix("subsdk") && name.count > 6 && name.dropFirst(6).allSatisfy { $0.isASCII && $0.isNumber })
+    }
+
+    /// DM_EXEFS_PATCHES for a build: the patch folders of the mods that load, in their order (the first wins).
+    static func exefsPatches(_ mods: [GameMod]) -> String {
+        mods.filter(\.loads).flatMap(\.patches).map(\.path).joined(separator: ":")
     }
 
     /// exlaunch's plugin names, as the host takes them (is_subsdk_name): subsdk and a number, under 16 characters.

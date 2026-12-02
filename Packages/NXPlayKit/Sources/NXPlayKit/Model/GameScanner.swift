@@ -154,10 +154,10 @@ public enum GameScanner {
         }
     }
 
-    /// What a build folder holds of the player's own, which Remove Game keeps with the saves: `run` (the saves) and
+    /// What a build folder holds of the player's own, which Remove Game keeps with the saves: `run` (the saves),
     /// `cheats` (nxnative's cheat files and the player's toggles, at `<DM_ROOT>/cheats`: the build folder is `DM_ROOT`
-    /// in start_mac.sh).
-    static let savedData: Set<String> = ["run", "cheats"]
+    /// in start_mac.sh) and `sdmc` (the game's SD card, nxnative's DM_SDCARD, which a game can keep its own data on).
+    static let savedData: Set<String> = ["run", "cheats", "sdmc"]
 
     /// What removing the build keeps besides: `glslc_play`, the shaders the game compiled while playing, which only
     /// playing again makes, for its next build (nxplay's play_shaders_of). A removed game takes them along.

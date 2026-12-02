@@ -4,6 +4,15 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- Mods' code patches (`.ips` and `.pchtxt` in `exefs_patches`, such as 60 fps patches) work: nxnative builds them into the game, and turning such a mod on or off rebuilds the game, and its Mac app, at its next play.
+- A game's LAN play works when NX Play starts it: NX Play now lets games look for the other players on your network.
+
+### Changed
+
+- Free Up Space and Remove Game keep a game's SD card folder (`<title ID>_build/sdmc`) with its saves, and the game's Mac app uses the same one.
+
 ## 2.10.0 — 2026-12-01
 
 ### Added
