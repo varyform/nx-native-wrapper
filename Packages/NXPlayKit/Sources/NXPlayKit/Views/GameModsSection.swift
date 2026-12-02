@@ -41,20 +41,23 @@ struct GameModsSection: View {
                 }
             }
             if mods.isEmpty {
-                Text("No mods yet. Put each one in a folder of its own in the game\u{2019}s Mods folder.")
-                    .foregroundStyle(.secondary)
+                Text(
+                    "No mods yet. Add one from its archive, or put each one in a folder of its own in the game\u{2019}s Mods folder."
+                )
+                .foregroundStyle(.secondary)
             }
         } header: {
             HStack {
                 Text("Mods")
                 Spacer()
+                ModArchiveButton(game: game)
                 Button("Open Mods Folder") { openFolder() }
                     .buttonStyle(.link)
                     .font(.callout)
             }
         } footer: {
             Text(
-                "Each mod is a folder holding the romfs folder of the game\u{2019}s files it changes, as mods are shared (an atmosphere/contents/<title ID> folder around it is fine). Drag them into order: when two change the same file, the higher one wins. Changes apply the next time the game starts, on this Mac: an iPhone app or a device install doesn\u{2019}t get them. A mod that changes the game\u{2019}s code (exefs) can\u{2019}t work, as nxnative builds the game\u{2019}s code beforehand, and new shaders may not draw for the same reason."
+                "Each mod is a folder holding the romfs folder of the game\u{2019}s files it changes, as mods are shared (an atmosphere/contents/<title ID> folder around it is fine). Drag them into order: when two change the same file, the higher one wins. Changes apply the next time the game starts, on this Mac: an iPhone app or a device install doesn\u{2019}t get them. A mod\u{2019}s code plugins (exefs/subsdk\u{2026}) load on the Mac, and its code patches (exefs_patches) go into the game when the next play builds it again. A mod that replaces the game\u{2019}s code (exefs/main) can\u{2019}t work, as nxnative builds the game\u{2019}s code beforehand, and new shaders may not draw for the same reason."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -67,8 +70,10 @@ struct GameModsSection: View {
         } message: {
             Text(trashProblem ?? "")
         }
+        .modArchiveAlerts(for: game)
         // while the window is open, a mod added, removed or changed in Finder shows at once
         .task(id: game.id) {
+            library.removeModLeftovers(for: game)
             await library.loadMods(for: game)
             for await _ in library.modsChanges(for: game) { await library.loadMods(for: game) }
         }
