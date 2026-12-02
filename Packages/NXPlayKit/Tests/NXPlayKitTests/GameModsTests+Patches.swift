@@ -29,6 +29,14 @@ extension GameModsTests {
         #expect(found["Module"]?.patches.isEmpty == true && found["Module"]?.problem == .noRomFS)
         #expect(found["Files"]?.patches.isEmpty == true)
 
+        // a folder of alternatives isn't one mod with all of them: each is a mod of its own
+        let pack = mods.appending(path: "Pack", directoryHint: .isDirectory)
+        try patch(pack.appending(path: "30fps/atmosphere/exefs_patches/30fps"), "0123456789ABCDEF.ips")
+        try patch(pack.appending(path: "60fps/atmosphere/exefs_patches/60fps"), "0123456789ABCDEF.ips")
+        #expect(GameMods.patchFolders(in: pack).isEmpty)
+        #expect(GameMods.patchFolders(in: pack.appending(path: "60fps")).count == 1)
+        try FileManager.default.removeItem(at: pack)
+
         // the mods that load, in their order
         try Data("on\tPlain\noff\tFiles\non\tAtmo\n".utf8).write(to: mods.appending(path: "order.txt"))
         let value = GameMods.exefsPatches(GameMods.scan(mods, titleID: Self.id))

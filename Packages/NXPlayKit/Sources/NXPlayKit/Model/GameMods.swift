@@ -133,26 +133,20 @@ public enum GameMods {
     }
 
     /// The folders holding ExeFS code patches, as nxnative takes them (dm/tools/exefs_patch.py): `*.ips` or `*.pchtxt`
-    /// files directly in them, and no module beside them, which it refuses. Atmosphère's `exefs_patches/<name>/`, the
-    /// mod's own folder or one in it, a few levels deep; not inside a RomFS or an exefs, which hold other things.
+    /// files directly in them, and no module beside them, which it refuses. Only where patches are shared: the mod's
+    /// own folder, or each `<name>/` in its `exefs_patches/` or Atmosphère's `atmosphere/exefs_patches/`. Looking
+    /// deeper made a folder of alternatives (`30fps/…`, `60fps/…`) one mod with all of them on.
     static func patchFolders(in folder: URL) -> [URL] {
-        var found: [URL] = []
-        func visit(_ dir: URL, depth: Int) {
-            let children = GameScanner.children(of: dir)
-            let names = children.map { $0.lastPathComponent.lowercased() }
-            if names.contains(where: { $0.hasSuffix(".ips") || $0.hasSuffix(".pchtxt") }),
-                !names.contains(where: isModuleName)
-            {
-                found.append(dir)
-            }
-            guard depth < 4 else { return }
-            for child in children where GameScanner.isDirectory(child) {
-                if ["romfs", "exefs"].contains(child.lastPathComponent.lowercased()) { continue }
-                visit(child, depth: depth + 1)
-            }
+        let named = ["exefs_patches", "atmosphere/exefs_patches"].flatMap { parent in
+            GameScanner.children(of: folder.appending(path: parent, directoryHint: .isDirectory))
+                .filter { GameScanner.isDirectory($0) }
         }
-        visit(folder, depth: 0)
-        return found.sorted { $0.path < $1.path }
+        return ([folder] + named).filter { dir in
+            let names = GameScanner.children(of: dir).map { $0.lastPathComponent.lowercased() }
+            return names.contains { $0.hasSuffix(".ips") || $0.hasSuffix(".pchtxt") }
+                && !names.contains(where: isModuleName)
+        }
+        .sorted { $0.path < $1.path }
     }
 
     /// A game module's file name, which nxnative won't bake patches beside (exefs_patch.is_module_file).

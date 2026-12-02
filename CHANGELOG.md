@@ -12,6 +12,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 - Game › nxnative Notes… is now part of Get Info.
 
+### Fixed
+
+- A mod folder holding several code patch mods side by side (such as `30fps/` and `60fps/`) no longer counts as one mod with all of them on: NX Play looks for patches only in the mod's own folder and its `exefs_patches/<name>` or `atmosphere/exefs_patches/<name>`.
+
 ## 2.11.0 — 2026-12-02
 
 ### Added
