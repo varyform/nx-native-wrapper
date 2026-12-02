@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.11.0 — 2026-12-02
+
 ### Added
 
 - Mods' code patches (`.ips` and `.pchtxt` in `exefs_patches`, such as 60 fps patches) work: nxnative builds them into the game, and turning such a mod on or off rebuilds the game, and its Mac app, at its next play.
