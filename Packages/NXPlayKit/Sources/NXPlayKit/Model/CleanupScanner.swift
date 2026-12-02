@@ -173,10 +173,9 @@ public enum CleanupScanner {
     }
 
     /// What removing a build deletes: everything in `<id>_build` but the saves (`run/save*`: the save, the device
-    /// save, their cloud sync record and backups), the cheats (`cheats/`) and the shaders compiled while playing
-    /// (`glslc_play/`), which nothing can make again, when it was
-    /// last played (Console Mode's order), and what Free Up Space lists on its own: the NSPs converted from NSZ (`nsp/`) and the Xcode
-    /// build.
+    /// save, their cloud sync record and backups), the cheats (`cheats/`), the game's SD card (`sdmc/`) and the
+    /// shaders compiled while playing (`glslc_play/`), which nothing can make again, when it was last played (Console
+    /// Mode's order), and what Free Up Space lists on its own: the NSPs converted from NSZ (`nsp/`) and the Xcode build.
     static func buildContents(_ build: URL) -> [URL] {
         // the cheats (nxnative's cheat files and the player's toggles) stay with the saves
         let kept = GameScanner.playerData.union(["nsp", "xcode-derived-data"])

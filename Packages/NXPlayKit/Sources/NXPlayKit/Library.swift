@@ -496,8 +496,8 @@ public final class Library {
         watchCopies()
     }
 
-    /// The game whose nxnative notes are shown (Game › nxnative Notes…).
-    public var notesGame: Game?
+    /// The game Game › Get Info shows (Library+GameInfo.swift).
+    public var infoGame: Game?
 
     /// The game Game › Remove Game… asks about (Library+Removal.swift).
     public var removingGame: Game?
@@ -1063,6 +1063,8 @@ public final class Library {
         // turned off, an iPhone app is built without the inbox's address, so it never sends; a Mac app's play sets
         // the app's own switch (and an update's repack keeps the address, for when it's turned on again)
         environment["NXPLAY_PREWARM_UPLOAD"] = contributesPrewarmLists ? "1" : "0"
+        // the mods' code patches go into every build: the Mac build, its app, an IPA and a device install
+        environment["DM_EXEFS_PATCHES"] = exefsPatches(for: game)
         if !contributesPrewarmLists {
             switch kind {
             case .pack, .install: environment["DM_PREWARM_UPLOAD_URL"] = ""

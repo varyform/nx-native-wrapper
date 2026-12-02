@@ -6,7 +6,27 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ### Added
 
+- Game › Get Info (⌘I) shows everything about a game in one place: its version, languages, game files, when and with which nxnative commit it was built, and what each part takes on disk, from the game files and build to the saves, mods and Mac app. nxnative's notes on the game are there too.
 - **Add Mod from Archive…** in Game Settings › Mods: pick the `.zip`, `.7z` or `.rar` a mod comes in, and NX Play unpacks it with macOS's `tar` into a hidden folder of the game's `Mods` folder, finds the mod (at the top, inside a folder or in Atmosphère's `atmosphere/contents/<title ID>` layout) and moves it into a folder of its own, named after the archive or that folder, with a number added when the name is taken. An archive holding several mods side by side is a pack of alternatives: they all go in, off, to turn on the one you want. A mod with code plugins (`exefs/subsdk<N>`) names them and asks before it goes in, as they run inside the game with your access to your files. An archive with a `..` or absolute path, or anything that isn't a plain file or folder (a symbolic link), is refused whole, so nothing lands outside the `Mods` folder.
+
+### Changed
+
+- Game › nxnative Notes… is now part of Get Info.
+
+### Fixed
+
+- A mod folder holding several code patch mods side by side (such as `30fps/` and `60fps/`) no longer counts as one mod with all of them on: NX Play looks for patches only in the mod's own folder and its `exefs_patches/<name>` or `atmosphere/exefs_patches/<name>`.
+
+## 2.11.0 — 2026-12-02
+
+### Added
+
+- Mods' code patches (`.ips` and `.pchtxt` in `exefs_patches`, such as 60 fps patches) work: nxnative builds them into the game, and turning such a mod on or off rebuilds the game, and its Mac app, at its next play.
+- A game's LAN play works when NX Play starts it: NX Play now lets games look for the other players on your network.
+
+### Changed
+
+- Free Up Space and Remove Game keep a game's SD card folder (`<title ID>_build/sdmc`) with its saves, and the game's Mac app uses the same one.
 
 ## 2.10.0 — 2026-12-01
 

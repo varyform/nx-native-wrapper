@@ -23,6 +23,7 @@ import Testing
             "Fake/\(id)_build/cheats/0123456789ABCDEF.txt",
             "Fake/\(id)_build/cheats/0123456789ABCDEF.enabled",
             "Fake/\(id)_build/glslc_play/v0/0123456789abcdef.glslc",
+            "Fake/\(id)_build/sdmc/mod/config.ini",
             "Fake/Notes.txt",
         ] {
             try write(root.appending(path: path))
@@ -51,7 +52,7 @@ import Testing
         for kept in [
             "Fake/Notes.txt", "\(build)/run/save/progress.bin", "\(build)/run/save_device/sys.bin",
             "\(build)/run/last_played", "\(build)/cheats/0123456789ABCDEF.txt",
-            "\(build)/cheats/0123456789ABCDEF.enabled",
+            "\(build)/cheats/0123456789ABCDEF.enabled", "\(build)/sdmc/mod/config.ini",
         ] {
             #expect(exists(kept), "\(kept)")
         }

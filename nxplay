@@ -216,6 +216,11 @@ app_is_current() {
   record="$(dirname "$launcher")/app.tree"
   tree="$(cat "$record" 2> /dev/null || true)"
   built="$(sed -n 's/^# nxnative tree //p' "$launcher")"
+  # an app packed with other mods' code patches than the build has (its repack after the rebuild failed)
+  if [[ "$(cat "$(dirname "$launcher")/app.patches" 2> /dev/null || true)" \
+      != "$(cat "$(dirname "$launcher")/exefs-patches" 2> /dev/null || true)" ]]; then
+    return 1
+  fi
   if [[ -n "$tree" ]]; then
     # the same code, or newer: packed after the build (Make Mac App after an nxnative update), as the checkout only
     # moves forward. NX Play's out-of-date badge decides the same way (GameScanner.isOutdated)
@@ -239,10 +244,10 @@ sw2_note() {
 
 # The app opened from Finder or the Dock keeps its save in ~/Library/Application Support/nxnative/<title ID>/save,
 # until nxnative's dataFolder (seedds/nxnative#460). Its launcher reads that folder's env.txt, and a variable there
-# that the launch environment leaves unset wins over its own folder: pointed at the game's save and cheats, a start
-# from Finder plays on from the same save as NX Play. Not when the app already has a save of its own (two saves with
-# their own progress: NX Play asks which one Play uses, NXPLAY_SAVE) or the player set DM_SAVE there; the player's
-# other lines stay. Written again at each play, so a moved library is followed at its next play.
+# that the launch environment leaves unset wins over its own folder: pointed at the game's save, cheats and SD card
+# (nxnative's DM_SDCARD, the build's sdmc), a start from Finder plays on from the same save as NX Play. Not when the
+# app already has a save of its own (two saves with their own progress: NX Play asks which one Play uses,
+# NXPLAY_SAVE) or the player set DM_SAVE there; the player's other lines stay. Written again at each play, so a moved library is followed at its next play.
 # own_save: the app's own save, when it keeps one.
 own_save=""
 share_save() {
@@ -263,13 +268,13 @@ share_save() {
   mkdir -p "$sup"
   # the game's mods (Game Settings), which a play passes as DM_ROMFS_OVERLAY ("" for none): a start from Finder loads
   # the ones the last play did. A pack passes none, and keeps the line there is
-  local keep=(-e '^DM_SAVE=' -e '^DM_CHEATS=') mods=""
+  local keep=(-e '^DM_SAVE=' -e '^DM_CHEATS=' -e '^DM_SDCARD=') mods=""
   if [[ -n "${DM_ROMFS_OVERLAY+set}" ]]; then
     keep+=(-e '^DM_ROMFS_OVERLAY=')
     [[ -n "$DM_ROMFS_OVERLAY" ]] && mods="DM_ROMFS_OVERLAY=$DM_ROMFS_OVERLAY"
   fi
   { grep -vF "$mark" "$env" 2> /dev/null | grep -v "${keep[@]}" || true
-    printf '%s\nDM_SAVE=%s\nDM_CHEATS=%s\n' "$mark" "$build/run/save" "$build/cheats"
+    printf '%s\nDM_SAVE=%s\nDM_CHEATS=%s\nDM_SDCARD=%s\n' "$mark" "$build/run/save" "$build/cheats" "$build/sdmc"
     [[ -z "$mods" ]] || printf '%s\n' "$mods"; } > "$env.tmp"
   mv -f "$env.tmp" "$env"
 }
@@ -777,6 +782,37 @@ fi
 dlc_list() { local f; for f in "$1"/*.img; do [[ -f "$f" ]] && printf '%s %s\n' "$(basename "$f")" "$(stat -f %z "$f")"; done; true; }
 dlc_changed() { [[ "$(dlc_list "$game/aoc")" != "$(dlc_list "$1/external-dlc/aoc")" ]]; }
 
+# The mods' ExeFS code patches (DM_EXEFS_PATCHES, from NX Play: the patch folders of the mods that are on, in their
+# order): nxnative bakes them into the game's code when it builds, and into a Mac app or IPA it packs. A build and an
+# app record the ones they took, by folder and each patch file's name, size and time, and a change rebuilds the game
+# and packs its app again. Only when NX Play says which (set, if empty): a run from the Terminal leaves them as built,
+# and what it builds has none.
+takes_patches=0
+if [[ -n "${DM_EXEFS_PATCHES+set}" ]]; then
+  if grep -q -e '--exefs-patches' "$repo/scripts/build_ipa_from_nsp.py" 2> /dev/null; then
+    takes_patches=1
+  else
+    if [[ -n "$DM_EXEFS_PATCHES" ]]; then say "nxplay: this nxnative can't build mods' code patches into a game yet: it builds without them"; fi
+    unset DM_EXEFS_PATCHES
+  fi
+fi
+patches_list() {
+  local d f
+  local -a dirs=()
+  if [[ -n "${DM_EXEFS_PATCHES:-}" ]]; then IFS=: read -r -a dirs <<< "$DM_EXEFS_PATCHES"; fi
+  for d in ${dirs[@]+"${dirs[@]}"}; do
+    printf '%s\n' "$d"
+    for f in "$d"/*; do
+      case "$f" in *.[iI][pP][sS] | *.[pP][cC][hH][tT][xX][tT]) ;; *) continue ;; esac
+      if [[ -f "$f" ]]; then printf '  %s %s\n' "$(basename "$f")" "$(stat -f '%z %m' "$f")"; fi
+    done
+  done
+  true
+}
+# $1: the record a build (exefs-patches) or its app (app.patches) keeps
+patches_changed() { (( takes_patches )) && [[ "$(patches_list)" != "$(cat "$1" 2> /dev/null || true)" ]]; }
+record_patches() { patches_list > "$1"; }
+
 # What every build reads the game from: the game folder, else the build that extracted the game (extracted_game);
 # empty when there's neither
 from="$game"
@@ -1020,6 +1056,7 @@ pack_app() {
   build="$game/$(plist "$app" DMTitleID)_build"
   [[ -d "$build" ]] || return 0
   git -C "$repo" rev-parse 'HEAD^{tree}' > "$build/app.tree" 2> /dev/null || true
+  record_patches "$build/app.patches"
   share_save "$app" "$build"
   if [[ -n "$own_save" ]]; then
     say "nxplay: $(basename "$app") keeps its own save ($own_save) when opened from Finder; NX Play asks which save Play uses while the two differ"
@@ -1351,7 +1388,8 @@ start_app() {
     [[ "$NXPLAY_PREWARM_UPLOAD" == 1 ]] && on=true
     if [[ -n "$bundle" ]]; then defaults write "$bundle" prewarm.upload -bool "$on" 2> /dev/null || true; fi
   fi
-  export DM_LAUNCHER=0 DM_SAVE="$save" DM_CHEATS="$build/cheats"
+  # the SD card a game can keep data on: the build's, as a play of the build has it (DM_ROOT/sdmc), not one of the app's
+  export DM_LAUNCHER=0 DM_SAVE="$save" DM_CHEATS="$build/cheats" DM_SDCARD="${DM_SDCARD:-$build/sdmc}"
   if [[ -n "$lang" ]]; then say "game language: $lang"; export DM_LANG="$lang"; fi
   say "playing through $(basename "$app")"
   log="$HOME/Library/Logs/nxnative/$id.log"
@@ -1387,6 +1425,16 @@ if [[ $rebuild -eq 0 && ${#aoc[@]} -gt 0 && "$update_mode" != current ]]; then
   launcher="$(find_launcher)"
   if [[ -n "$launcher" && ! -f "$(dirname "$launcher")/keep" ]] && dlc_changed "$(dirname "$launcher")"; then
     say "nxplay: the game's DLC images (aoc/) changed since it was built: rebuilding"
+    rebuild=1
+  fi
+fi
+
+# The mods' code patches turned on, off or changed since the build: a rebuild bakes them in (Play Current Build and a
+# kept build play as they are)
+if [[ $rebuild -eq 0 && "$update_mode" != current ]]; then
+  launcher="$(find_launcher)"
+  if [[ -n "$launcher" && ! -f "$(dirname "$launcher")/keep" ]] && patches_changed "$(dirname "$launcher")/exefs-patches"; then
+    say "nxplay: the mods' code patches changed since the game was built: rebuilding"
     rebuild=1
   fi
 fi
@@ -1466,6 +1514,7 @@ run_dir="$(python3 -c 'import shlex, sys; print(shlex.split(sys.argv[1])[1])' "$
 launcher="$(dirname "$run_dir")/$launcher_name"
 printf '#!/bin/sh\n# written by nxplay from the build output\n# nxnative tree %s\n%s\n' "$current_tree" "$cmd" > "$launcher"
 chmod +x "$launcher"
+record_patches "$(dirname "$launcher")/exefs-patches"
 
 say "saved: $launcher"
 # the new build is made: its clone goes, and from here a failure is the game's, not the build's. The clone is of the
@@ -1486,7 +1535,8 @@ fi
 # pack plays the build.
 app="$(find_app)"
 if [[ -n "$app" && ! -f "$(dirname "$launcher")/keep" ]] \
-    && [[ "$(cat "$(dirname "$launcher")/app.tree" 2> /dev/null || true)" != "$current_tree" ]]; then
+    && { [[ "$(cat "$(dirname "$launcher")/app.tree" 2> /dev/null || true)" != "$current_tree" ]] \
+      || patches_changed "$(dirname "$launcher")/app.patches"; }; then
   say "nxplay: updating $(basename "$app") to this build"
   pack_t0=$SECONDS
   if pack_app "$@"; then

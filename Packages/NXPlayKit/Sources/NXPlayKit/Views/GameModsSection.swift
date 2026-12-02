@@ -119,7 +119,7 @@ private struct ModRow: View {
         case nil: break
         }
         var parts: [String] = []
-        if let files, files.count > 0 || mod.plugins.isEmpty {
+        if let files, files.count > 0 || (mod.plugins.isEmpty && mod.patches.isEmpty) {
             parts.append(files.count == 1 ? "1 file" : "\(files.count) files")
             for (name, count) in files.covered.sorted(by: { $0.key < $1.key }) {
                 parts.append("\(count) from \(name), above")
@@ -127,6 +127,8 @@ private struct ModRow: View {
         }
         // the plugins load on the Mac only: an iPhone app's code must be signed
         if !mod.plugins.isEmpty { parts.append("code: \(mod.plugins.joined(separator: ", ")), on the Mac") }
+        // baked into the game's code: on or off, the next play rebuilds it
+        if !mod.patches.isEmpty { parts.append("code patches, built into the game at its next play") }
         if mod.hasOtherCode { parts.append("its changes to the game\u{2019}s own code aren\u{2019}t used") }
         if let other = mod.otherTitle { parts.append("made for \(other), another release") }
         return parts.isEmpty ? "Counting files\u{2026}" : parts.joined(separator: " \u{00B7} ")

@@ -84,11 +84,12 @@ struct GameActions: View {
 
             Divider()
 
-            Button("nxnative Notes…", systemImage: "text.book.closed") {
-                library.notesGame = game
+            // Finder's Get Info: the game's facts, what it takes on disk and nxnative's notes on it
+            Button("Get Info", systemImage: "info.circle") {
+                library.infoGame = game
             }
-            .disabled(game?.titleID == nil)
-            .shortcut("i", [.command, .option], if: inMenuBar)
+            .disabled(game == nil)
+            .shortcut("i", .command, if: inMenuBar)
             if let app = game?.macAppURL {
                 Button("Open Mac App", systemImage: "macwindow") { NSWorkspace.shared.open(app) }
             }
