@@ -5,7 +5,7 @@ import Foundation
 /// dropped into the folder: it's used at the next start.
 extension Library {
     /// Unpacks an archive into a hidden folder of the game's Mods folder and moves its mods into place, or waits for
-    /// a go-ahead for their code plugins (`modArchives`).
+    /// a go-ahead for their code plugins and patches (`modArchives`).
     func addMods(
         fromArchive archive: URL, for game: Game, run: @escaping ModArchive.Run = { await ModArchive.tar($0) }
     ) async {
@@ -24,7 +24,7 @@ extension Library {
                 return try await ModArchive.unpack(archive, into: staging, titleID: titleID, run: run)
             }.value
             let unpacked = ModArchive.Unpacked(archive: name, staging: staging, mods: mods)
-            if mods.allSatisfy(\.plugins.isEmpty) {
+            if !mods.contains(where: \.hasCode) {
                 await install(unpacked, for: game).value
             } else {
                 modArchives[game.id] = .confirming(unpacked)
@@ -37,7 +37,7 @@ extension Library {
         }
     }
 
-    /// The go-ahead for the code plugins, or not; done at once, so the alert closes. Then the unpack folder goes.
+    /// The go-ahead for the code, or not; done at once, so the alert closes. Then the unpack folder goes.
     @discardableResult
     func finishAddingMods(for game: Game, install: Bool) -> Task<Void, Never>? {
         guard case .confirming(let unpacked) = modArchives[game.id] else { return nil }

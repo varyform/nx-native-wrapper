@@ -57,7 +57,7 @@ struct GameModsSection: View {
             }
         } footer: {
             Text(
-                "Each mod is a folder holding the romfs folder of the game\u{2019}s files it changes, as mods are shared (an atmosphere/contents/<title ID> folder around it is fine). Drag them into order: when two change the same file, the higher one wins. Changes apply the next time the game starts, on this Mac: an iPhone app or a device install doesn\u{2019}t get them. A mod that changes the game\u{2019}s code (exefs) can\u{2019}t work, as nxnative builds the game\u{2019}s code beforehand, and new shaders may not draw for the same reason."
+                "Each mod is a folder holding the romfs folder of the game\u{2019}s files it changes, as mods are shared (an atmosphere/contents/<title ID> folder around it is fine). Drag them into order: when two change the same file, the higher one wins. Changes apply the next time the game starts, on this Mac: an iPhone app or a device install doesn\u{2019}t get them. A mod\u{2019}s code plugins (exefs/subsdk\u{2026}) load on the Mac, and its code patches (exefs_patches) go into the game when the next play builds it again. A mod that replaces the game\u{2019}s code (exefs/main) can\u{2019}t work, as nxnative builds the game\u{2019}s code beforehand, and new shaders may not draw for the same reason."
             )
             .font(.caption)
             .foregroundStyle(.secondary)

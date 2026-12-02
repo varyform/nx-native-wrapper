@@ -44,7 +44,7 @@ private struct ModArchiveAlerts: ViewModifier {
     func body(content: Content) -> some View {
         content
             .alert(
-                coded.count == 1 ? "This Mod Has Code Plugins" : "These Mods Have Code Plugins",
+                coded.count == 1 ? "This Mod Has Code" : "These Mods Have Code",
                 isPresented: Binding(
                     get: { unpacked != nil },
                     set: { if !$0 { library.finishAddingMods(for: game, install: false) } }),
@@ -77,17 +77,24 @@ private struct ModArchiveAlerts: ViewModifier {
         return (title, message)
     }
 
-    private var coded: [ModArchive.Mod] { unpacked?.mods.filter { !$0.plugins.isEmpty } ?? [] }
+    private var coded: [ModArchive.Mod] { unpacked?.mods.filter(\.hasCode) ?? [] }
 
+    /// Plugins run as they are; patches change the game's code when nxnative builds it, which then runs natively too.
     private var pluginsMessage: String {
         let one = coded.count == 1
         let which =
             one
-            ? "\u{201C}\(coded[0].name)\u{201D} has code plugins: \(coded[0].plugins.joined(separator: ", "))."
-            : ListFormatter.localizedString(
-                byJoining: coded.map { "\u{201C}\($0.name)\u{201D} (\($0.plugins.joined(separator: ", ")))" })
-                + " have code plugins."
+            ? "\u{201C}\(coded[0].name)\u{201D} has \(code(coded[0]))."
+            : ListFormatter.localizedString(byJoining: coded.map { "\u{201C}\($0.name)\u{201D} (\(code($0)))" })
+                + " have code."
         return which
-            + " They run as native code inside the game, with your user account\u{2019}s permissions and access to your files. Only install \(one ? "it" : "them") if you trust where \(one ? "it" : "they") came from."
+            + " Code plugins run as native code inside the game, and code patches change the game\u{2019}s own code when it\u{2019}s built, which then runs the same way: with your user account\u{2019}s permissions and access to your files. Only install \(one ? "it" : "them") if you trust where \(one ? "it" : "they") came from."
+    }
+
+    private func code(_ mod: ModArchive.Mod) -> String {
+        [
+            mod.plugins.isEmpty ? nil : "code plugins: \(mod.plugins.joined(separator: ", "))",
+            mod.patches.isEmpty ? nil : "code patches: \(mod.patches.joined(separator: ", "))",
+        ].compactMap(\.self).joined(separator: "; ")
     }
 }

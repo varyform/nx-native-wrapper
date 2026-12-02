@@ -21,11 +21,15 @@ enum ModArchive {
     /// tar with these arguments; tests swap it to make it fail.
     typealias Run = @Sendable ([String]) async -> Output
 
-    /// A mod in an unpacked archive: its folder there, the name it gets and its code plugins, wherever they sit.
+    /// A mod in an unpacked archive: its folder there, the name it gets, its code plugins, wherever they sit, and its
+    /// code patches.
     struct Mod: Equatable, Sendable {
         let folder: URL
         let name: String
         let plugins: [String]
+        var patches: [String] = []
+        /// It brings code: plugins that run in the game, or patches nxnative builds into it.
+        var hasCode: Bool { !plugins.isEmpty || !patches.isEmpty }
     }
 
     /// An archive unpacked and checked, its mods waiting to move into place.
@@ -70,7 +74,7 @@ enum ModArchive {
         guard !found.isEmpty else {
             throw Failure(
                 message:
-                    "it has no romfs folder and no code plugins (exefs/subsdk\u{2026}) in any of the layouts mods come in."
+                    "it has no romfs folder, no code plugins (exefs/subsdk\u{2026}) and no code patches (exefs_patches) in any of the layouts mods come in."
             )
         }
         return found
@@ -113,7 +117,9 @@ enum ModArchive {
         while true {
             if GameMods.mod(folder, on: true, titleID: titleID).problem != .noRomFS {
                 let name = folder == staging ? archiveName : folder.lastPathComponent
-                return [Mod(folder: folder, name: folderName(name), plugins: plugins(in: folder))]
+                return [
+                    Mod(folder: folder, name: folderName(name), plugins: plugins(in: folder), patches: patches(in: folder))
+                ]
             }
             let folders = GameScanner.children(of: folder)
                 .filter { $0.lastPathComponent != "__MACOSX" && GameScanner.isDirectory($0) }
@@ -123,7 +129,8 @@ enum ModArchive {
                     .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
                     .map { name in
                         let mod = folder.appending(path: name, directoryHint: .isDirectory)
-                        return Mod(folder: mod, name: folderName(name), plugins: plugins(in: mod))
+                        return Mod(
+                            folder: mod, name: folderName(name), plugins: plugins(in: mod), patches: patches(in: mod))
                     }
             }
             guard folders.count == 1 else { return [] }
@@ -141,6 +148,15 @@ enum ModArchive {
                 $0.deletingLastPathComponent().lastPathComponent.caseInsensitiveCompare("exefs") == .orderedSame
                     && GameMods.isPlugin($0)
             }
+            .map { relative($0, to: folder) }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// The code patch files (`*.ips`, `*.pchtxt`) where NX Play takes them (GameMods.patchFolders): since 2.11.0
+    /// nxnative builds them into the game's code, so they ask for the same go-ahead as plugins.
+    static func patches(in folder: URL) -> [String] {
+        GameMods.patchFolders(in: folder).flatMap { GameScanner.children(of: $0) }
+            .filter { ["ips", "pchtxt"].contains($0.pathExtension.lowercased()) }
             .map { relative($0, to: folder) }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }

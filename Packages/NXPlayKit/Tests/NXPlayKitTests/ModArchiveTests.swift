@@ -193,7 +193,7 @@ import Testing
     @Test func refusesAnArchiveWithNoMod() async throws {
         defer { done() }
         let url = try await archive("Readme.zip", ["docs/readme.txt", "exefs/main"])
-        await expectRefused(url, saying: "no romfs folder and no code plugins")
+        await expectRefused(url, saying: "no romfs folder, no code plugins (exefs/subsdk\u{2026}) and no code patches")
     }
 
     @Test func saysWhatTarSaysWhenItFails() async throws {
@@ -232,6 +232,22 @@ import Testing
         await library.finishAddingMods(for: game, install: true)?.value
         #expect(contents == ["Code", "order.txt"] && library.modStagings.isEmpty)
         #expect(GameMods.scan(mods, titleID: Self.id).first?.plugins == ["subsdk9"])
+    }
+
+    /// Code patches change the game's code when nxnative builds it (2.11.0): they ask as plugins do.
+    @Test func codePatchesWaitForAGoAhead() async throws {
+        defer { done() }
+        let url = try await archive("60fps.zip", ["atmosphere/exefs_patches/60fps/0123456789ABCDEF.ips"])
+        await library.addMods(fromArchive: url, for: game)
+        guard case .confirming(let unpacked) = library.modArchives[game.id] else {
+            Issue.record("no go-ahead asked")
+            return
+        }
+        #expect(unpacked.mods.map(\.patches) == [["atmosphere/exefs_patches/60fps/0123456789ABCDEF.ips"]])
+        #expect(unpacked.mods.map(\.plugins) == [[]])
+        await library.finishAddingMods(for: game, install: true)?.value
+        #expect(contents == ["60fps", "order.txt"])
+        #expect(GameMods.scan(mods, titleID: Self.id).first?.patches.count == 1)
     }
 
     @Test func findsPluginsInEveryLayout() async throws {
