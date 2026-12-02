@@ -142,8 +142,13 @@ import SystemConfiguration
                 }
             }
         }
-        listener.newConnectionHandler = { [weak self] connection in
-            MainActor.assumeIsolated { self?.accept(connection) }
+        listener.newConnectionHandler = { [weak self, weak listener] connection in
+            MainActor.assumeIsolated {
+                // a listener stopped or replaced can still hand over a connection the system had queued: a stopped
+                // server answered it (CI's PairingServerTests saw a 200 right after stop)
+                guard let self, let listener, listener === self.listener else { return connection.cancel() }
+                self.accept(connection)
+            }
         }
         listener.start(queue: .main)
         self.listener = listener
