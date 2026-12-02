@@ -6,7 +6,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ### Added
 
-- Drop a mod's `.zip`, `.7z` or `.rar` from Finder on Game Settings' Mods tab to add it, as **Add Mod from Archive…** does.
+- Drop a mod's `.zip`, `.7z` or `.rar` from Finder on Game Settings' Mods tab to add it, as **Add Mod from Archive…** does. While a file is dragged over the tab, a drop zone covers the list.
 
 ## 2.12.1 — 2026-12-02
 

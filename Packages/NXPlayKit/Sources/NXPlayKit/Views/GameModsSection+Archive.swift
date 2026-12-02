@@ -109,7 +109,9 @@ private struct ModArchiveDrop: ViewModifier {
     let game: Game
     let on: Bool
     @Environment(Library.self) private var library
-    @State private var targeted = false
+    /// A file is over the list, or over the drop zone that then covers it.
+    @State private var overList = false
+    @State private var overZone = false
 
     func body(content: Content) -> some View {
         if on { droppable(content) } else { content }
@@ -117,21 +119,45 @@ private struct ModArchiveDrop: ViewModifier {
 
     private func droppable(_ content: Content) -> some View {
         content
-            .dropDestination(for: URL.self) { urls, _ in
-                // one at a time: an archive with code waits for its go-ahead, and the next would be turned away
-                guard let archive = urls.first(where: ModArchive.isArchive) else { return false }
-                Task { await library.addMods(fromArchive: archive, for: game) }
-                return true
-            } isTargeted: {
-                targeted = $0
-            }
+            .dropDestination(for: URL.self) { urls, _ in add(urls) } isTargeted: { overList = $0 }
             .overlay {
-                if targeted {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.accentColor, lineWidth: 3)
-                        .padding(6)
-                        .allowsHitTesting(false)
+                // the zone takes the drop itself, so a mod row under the pointer doesn't catch the file instead
+                if overList || overZone {
+                    ModDropZone()
+                        .dropDestination(for: URL.self) { urls, _ in add(urls) } isTargeted: { overZone = $0 }
                 }
             }
+            .animation(.easeOut(duration: 0.12), value: overList || overZone)
+    }
+
+    private func add(_ urls: [URL]) -> Bool {
+        overList = false
+        overZone = false
+        // one at a time: an archive with code waits for its go-ahead, and the next would be turned away
+        guard let archive = urls.first(where: ModArchive.isArchive) else { return false }
+        Task { await library.addMods(fromArchive: archive, for: game) }
+        return true
+    }
+}
+
+/// Where a dragged archive goes: the whole list, tinted and outlined, saying what a drop does.
+private struct ModDropZone: View {
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        ZStack {
+            shape.fill(.background.opacity(0.85))
+            shape.fill(Color.accentColor.opacity(0.1))
+            shape.strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [8, 5]))
+            VStack(spacing: 8) {
+                Image(systemName: "archivebox").font(.system(size: 34))
+                Text("Drop to Add Mod").font(.title3.weight(.semibold))
+                Text(ModArchive.fileExtensions.map { ".\($0)" }.joined(separator: ", "))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(Color.accentColor)
+        }
+        .padding(10)
+        .transition(.opacity)
     }
 }
