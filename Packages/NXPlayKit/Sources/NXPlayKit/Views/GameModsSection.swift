@@ -11,7 +11,7 @@ struct GameModsSection: View {
         Section {
             ForEach(Array(mods.enumerated()), id: \.element.id) { index, mod in
                 ModRow(
-                    mod: mod, files: library.modFiles[game.id]?[mod.name],
+                    mod: mod, files: library.modFiles[game.id]?[mod.name], kept: game.isKept,
                     isOn: Binding(get: { mod.isOn }, set: { library.setMod(mod.name, on: $0, for: game) })
                 )
                 .draggable(mod.name)
@@ -58,7 +58,7 @@ struct GameModsSection: View {
             }
         } footer: {
             Text(
-                "Each mod is a folder holding the romfs folder of the game\u{2019}s files it changes, as mods are shared (an atmosphere/contents/<title ID> folder around it is fine). Drag them into order: when two change the same file, the higher one wins. Changes apply the next time the game starts, on this Mac: an iPhone app or a device install doesn\u{2019}t get them. A mod\u{2019}s code plugins (exefs/subsdk\u{2026}) load on the Mac, and its code patches (exefs_patches) go into the game when the next play builds it again. A mod that replaces the game\u{2019}s code (exefs/main) can\u{2019}t work, as nxnative builds the game\u{2019}s code beforehand, and new shaders may not draw for the same reason."
+                "Each mod is a folder holding the romfs folder of the game\u{2019}s files it changes, as mods are shared (an atmosphere/contents/<title ID> folder around it is fine). Drag them into order: when two change the same file, the higher one wins. Changes apply the next time the game starts, on this Mac: an iPhone app or a device install doesn\u{2019}t get them. A mod\u{2019}s code plugins (exefs/subsdk\u{2026}) load on the Mac, and its code patches (exefs_patches) go into the game when the next play builds it again, or a kept build when you rebuild it. A mod that replaces the game\u{2019}s code (exefs/main) can\u{2019}t work, as nxnative builds the game\u{2019}s code beforehand, and new shaders may not draw for the same reason."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -90,6 +90,8 @@ struct GameModsSection: View {
 private struct ModRow: View {
     let mod: GameMod
     let files: GameModFiles?
+    /// The game's build is kept (Keep This Build), which plays as it is: patches wait for a rebuild.
+    let kept: Bool
     @Binding var isOn: Bool
 
     var body: some View {
@@ -128,8 +130,13 @@ private struct ModRow: View {
         }
         // the plugins load on the Mac only: an iPhone app's code must be signed
         if !mod.plugins.isEmpty { parts.append("code: \(mod.plugins.joined(separator: ", ")), on the Mac") }
-        // baked into the game's code: on or off, the next play rebuilds it
-        if !mod.patches.isEmpty { parts.append("code patches, built into the game at its next play") }
+        // baked into the game's code: on or off, the next play rebuilds it, but a kept build plays as it is (nxplay)
+        if !mod.patches.isEmpty {
+            parts.append(
+                kept
+                    ? "code patches, built into the game when you rebuild it: its build is kept"
+                    : "code patches, built into the game at its next play")
+        }
         if mod.hasOtherCode { parts.append("its changes to the game\u{2019}s own code aren\u{2019}t used") }
         if let other = mod.otherTitle { parts.append("made for \(other), another release") }
         return parts.isEmpty ? "Counting files\u{2026}" : parts.joined(separator: " \u{00B7} ")
