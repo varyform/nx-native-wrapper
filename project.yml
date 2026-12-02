@@ -8,8 +8,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "2.12.2"
-    CURRENT_PROJECT_VERSION: "59"
+    MARKETING_VERSION: "2.12.3"
+    CURRENT_PROJECT_VERSION: "60"
 
 packages:
   NXPlayKit:

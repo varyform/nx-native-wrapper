@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.12.3 — 2026-12-02
+
 ### Fixed
 
 - A mod's code patches no longer say they go in "at its next play" when the game's build is kept: a kept build plays as it is, so the row says they go in when you rebuild it.
