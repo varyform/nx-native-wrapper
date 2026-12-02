@@ -30,6 +30,12 @@ struct ModArchiveButton: View {
 }
 
 extension View {
+    /// An archive dropped from Finder goes in as Add Mod from Archive… adds it, the list outlined while it's over it;
+    /// only while the mods show (on), as a drop on a settings tab would add a mod out of sight.
+    func modArchiveDrop(for game: Game, on: Bool) -> some View {
+        modifier(ModArchiveDrop(game: game, on: on))
+    }
+
     /// The go-ahead for an archive's code plugins, and how adding it went. The section's own alerts: the library's
     /// would wait until Game Settings closes.
     func modArchiveAlerts(for game: Game) -> some View {
@@ -96,5 +102,36 @@ private struct ModArchiveAlerts: ViewModifier {
             mod.plugins.isEmpty ? nil : "code plugins: \(mod.plugins.joined(separator: ", "))",
             mod.patches.isEmpty ? nil : "code patches: \(mod.patches.joined(separator: ", "))",
         ].compactMap(\.self).joined(separator: "; ")
+    }
+}
+
+private struct ModArchiveDrop: ViewModifier {
+    let game: Game
+    let on: Bool
+    @Environment(Library.self) private var library
+    @State private var targeted = false
+
+    func body(content: Content) -> some View {
+        if on { droppable(content) } else { content }
+    }
+
+    private func droppable(_ content: Content) -> some View {
+        content
+            .dropDestination(for: URL.self) { urls, _ in
+                // one at a time: an archive with code waits for its go-ahead, and the next would be turned away
+                guard let archive = urls.first(where: ModArchive.isArchive) else { return false }
+                Task { await library.addMods(fromArchive: archive, for: game) }
+                return true
+            } isTargeted: {
+                targeted = $0
+            }
+            .overlay {
+                if targeted {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.accentColor, lineWidth: 3)
+                        .padding(6)
+                        .allowsHitTesting(false)
+                }
+            }
     }
 }

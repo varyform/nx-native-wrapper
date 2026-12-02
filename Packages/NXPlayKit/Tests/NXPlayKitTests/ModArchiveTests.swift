@@ -65,6 +65,13 @@ import Testing
         try? FileManager.default.removeItem(at: root)
     }
 
+    @Test func onlyArchivesAreTakenFromADrop() {
+        #expect(ModArchive.isArchive(URL(filePath: "/x/Mod.ZIP")))
+        #expect(ModArchive.isArchive(URL(filePath: "/x/Mod.7z")))
+        #expect(!ModArchive.isArchive(URL(filePath: "/x/Mod", directoryHint: .isDirectory)))
+        #expect(!ModArchive.isArchive(URL(string: "https://example.com/Mod.zip")!))
+    }
+
     @Test func aModAtTheTopTakesTheArchivesName() async throws {
         defer { done() }
         try FileManager.default.createDirectory(at: mods.appending(path: "Old/romfs"), withIntermediateDirectories: true)

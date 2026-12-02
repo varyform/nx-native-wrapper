@@ -16,7 +16,8 @@ struct GameModsSection: View {
                 )
                 .draggable(mod.name)
                 .dropDestination(for: String.self) { names, _ in
-                    guard let name = names.first else { return false }
+                    // only a mod's own name: anything else dragged over a row is the list's (an archive)
+                    guard let name = names.first, mods.contains(where: { $0.name == name }) else { return false }
                     library.moveMod(name, before: mod.name, for: game)
                     return true
                 }
@@ -42,7 +43,7 @@ struct GameModsSection: View {
             }
             if mods.isEmpty {
                 Text(
-                    "No mods yet. Add one from its archive, or put each one in a folder of its own in the game\u{2019}s Mods folder."
+                    "No mods yet. Drop a mod\u{2019}s archive here, or put each one in a folder of its own in the game\u{2019}s Mods folder."
                 )
                 .foregroundStyle(.secondary)
             }

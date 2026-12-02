@@ -11,6 +11,11 @@ enum ModArchive {
     static let stagingPrefix = ".nxplay-unpack-"
     static let fileExtensions = ["zip", "7z", "rar"]
 
+    /// Whether a file dropped on the mods is one to add: an archive of a kind tar unpacks, by its name.
+    static func isArchive(_ url: URL) -> Bool {
+        url.isFileURL && fileExtensions.contains(url.pathExtension.lowercased())
+    }
+
     struct Failure: LocalizedError {
         let message: String
         var errorDescription: String? { message }

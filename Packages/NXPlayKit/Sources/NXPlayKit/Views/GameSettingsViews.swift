@@ -80,6 +80,7 @@ struct GameSettingsSheet: View {
                     }
                 }
                 .formStyle(.grouped)
+                .modArchiveDrop(for: game, on: tab.wrappedValue == Self.modsTab)
                 // each tab starts at its top
                 .id(tab.wrappedValue)
             }
