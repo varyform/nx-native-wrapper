@@ -142,6 +142,10 @@ extension GameSettingsSheet {
     }
 
     @ViewBuilder private func settings(_ list: LauncherSettings?, _ section: String) -> some View {
+        // whose saves the game opens with leads the first tab, once the game has added a user
+        if section == sections(list).first, let users = library.accountUsers(for: game) {
+            AccountUserSection(game: game, users: users)
+        }
         if let list, section != Self.noSettings {
             SettingSections(settings: list.settings, only: section, current: { library.value($0, for: game) }) {
                 setting in
@@ -187,6 +191,31 @@ private struct SaveChoiceRow: View {
         case .nxplay: "Play uses NX Play\u{2019}s save, not the Mac app\u{2019}s own."
         case .app: "Play uses the Mac app\u{2019}s own save, not NX Play\u{2019}s."
         case .newer: "Play uses whichever save is newer: NX Play\u{2019}s or the Mac app\u{2019}s own."
+        }
+    }
+}
+
+/// Game Settings' User: which of the game's local users it opens with (DM_USER), as the game's Mac app picks it.
+private struct AccountUserSection: View {
+    let game: Game
+    let users: AccountUsers
+    @Environment(Library.self) private var library
+
+    var body: some View {
+        Section {
+            Picker(
+                "User",
+                selection: Binding(
+                    get: { library.accountUser(for: game) }, set: { library.setAccountUser($0, for: game) })
+            ) {
+                ForEach(users.users) { user in Text(user.name).tag(user.slot) }
+            }
+        } footer: {
+            Text(
+                "Each user has saves of their own. The game adds users from its own user picker; the next play opens with the one chosen here, as the game\u{2019}s Mac app does."
+            )
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
     }
 }

@@ -135,4 +135,39 @@ import Testing
         #expect(CloudSave.Choice.here("ab").environment == "local:ab")
         #expect(CloudSave.Choice.here("").environment == "local:none")
     }
+
+    /// The hashes nxnative's ss_scan gives for these folders (its save_sync.c built with a small main): capacity
+    /// records go in after the files, canonical, a malformed one not at all; another user's save is its own folder.
+    @Test func capacityRecordsAndOtherUsersHashAsTheHostsDo() throws {
+        func files(_ folder: String) throws {
+            try write("hello", "\(folder)/save/a.bin")
+            try write("x", "\(folder)/save/sub/b")
+        }
+        func hash(_ path: String, device: Bool = true) -> String? {
+            CloudSave.scan(root.appending(path: path, directoryHint: .isDirectory), device: device)?.hash
+        }
+        try files("plain")
+        #expect(hash("plain/save") == "98344f2d97a961eac1bbf8709443ec3f")
+        try files("sized")
+        try write("1048576 16384\n", "sized/save.size")
+        #expect(hash("sized/save") == "d41493b0e5d2e8949260d3d3776f72c0")
+        try files("device")
+        try write("1048576 16384\n", "device/save.size")
+        try write("dev", "device/save_device/d")
+        try write(" +200\t0  ", "device/save_device.size")
+        #expect(hash("device/save") == "16b2b705118be42f0f3a8365a228eb59")
+        try files("bad")
+        try write("0 5\n", "bad/save.size")
+        #expect(hash("bad/save") == "98344f2d97a961eac1bbf8709443ec3f")
+        try write("u2", "user/save_user2/u")
+        try write("300 1", "user/save_user2.size")
+        #expect(hash("user/save_user2", device: false) == "cdbfdf5f19bd6cf289d353d9f2d54442")
+
+        #expect(CloudSave.parseSizeRecord(Array("12 0".utf8))! == (12, 0))
+        for bad in ["12", "12 -1", "-3 0", "12 0 x", "x 0", "99999999999999999999 0"] {
+            #expect(CloudSave.parseSizeRecord(Array(bad.utf8)) == nil, "\(bad)")
+        }
+        let file = try #require(CloudSave.file(target: "/c", titleID: "0100abc", home: root, user: 3))
+        #expect(file.path == "/c/0100ABC/save_user3.dmsync")
+    }
 }

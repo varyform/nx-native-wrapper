@@ -6,7 +6,7 @@ import Testing
 /// nxnative's settings list, the global values and a game's own in nxnative's store (docs/frontends.md).
 @MainActor @Suite final class GameSettingsTests {
     private var suites: [String] = []
-    private let root: URL
+    let root: URL
 
     init() throws {
         root = FileManager.default.temporaryDirectory.appending(
@@ -52,7 +52,7 @@ import Testing
     }
 
     /// A library with one built game, its list read; the game's choices in a test store.
-    private func library() throws -> (Library, Game, UserDefaults) {
+    func library() throws -> (Library, Game, UserDefaults) {
         let game = root.appending(path: "ANIMAL WELL", directoryHint: .isDirectory)
         let build = game.appending(path: "010020D01AD24000_build", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(

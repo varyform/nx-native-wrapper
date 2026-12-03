@@ -42,9 +42,10 @@ public enum CloudSave {
         }
     }
 
-    /// The cloud's file for the game (save_sync.c cloud_file): `icloud` is iCloud Drive › nxnative Saves, a folder
-    /// already named after the title ID is the game's own. Nil with cloud saves off.
-    static func file(target: String, titleID: String, home: URL) -> URL? {
+    /// The cloud's file for the game (save_sync.c cloud_path_user): `icloud` is iCloud Drive › nxnative Saves, a folder
+    /// already named after the title ID is the game's own; user 1's is `save.dmsync`, another user's
+    /// `save_user<N>.dmsync`. Nil with cloud saves off.
+    static func file(target: String, titleID: String, home: URL, user: Int = 1) -> URL? {
         guard target != "0", !target.isEmpty else { return nil }
         var folder =
             target == "icloud"
@@ -54,15 +55,16 @@ public enum CloudSave {
         let id = titleID.uppercased()
         let base = URL(filePath: folder, directoryHint: .isDirectory)
         let own = base.lastPathComponent.caseInsensitiveCompare(id) == .orderedSame
-        return (own ? base : base.appending(path: id, directoryHint: .isDirectory)).appending(path: "save.dmsync")
+        return (own ? base : base.appending(path: id, directoryHint: .isDirectory)).appending(path: user <= 1 ? "save.dmsync" : "save_user\(user).dmsync")
     }
 
     /// ss_decide's "both": each side has a save, they differ, and neither is the one last synced (or there's no
     /// sync yet). A cloud file that isn't this game's leaves nothing to choose: the host decides.
-    static func check(save: URL, cloud: URL, titleID: String) -> Check {
+    /// `device`: user 1's packed save holds the device save too; another user's, only its own folder.
+    static func check(save: URL, cloud: URL, titleID: String, device: Bool = true) -> Check {
         let bytes: Data?
         do { bytes = try headerBytes(of: cloud) } catch { return .cloudUnread }
-        guard let bytes, let remote = header(bytes, titleID: titleID), let here = scan(save) else {
+        guard let bytes, let remote = header(bytes, titleID: titleID), let here = scan(save, device: device) else {
             return .nothingToChoose
         }
         let base = self.base(of: save)
@@ -120,15 +122,25 @@ public enum CloudSave {
 
     /// ss_scan: the hash runs over every entry of `save` and `<save>_device` (a folder with nothing but Finder's
     /// .DS_Store is no save), depth first, names in byte order, without .DS_Store or links: each entry's first 16
-    /// header bytes (type, path and guest-name lengths, size), its path, its guest name and a file's contents. The
-    /// first 16 bytes of the SHA-256, in hex. Nil when a file can't be read.
-    static func scan(_ save: URL) -> Snapshot? {
+    /// header bytes (type, path and guest-name lengths, size), its path, its guest name and a file's contents; then,
+    /// with a file in them, each folder's capacity record (CloudSave+SizeRecord.swift). The first 16 bytes of the
+    /// SHA-256, in hex. Nil when a file can't be read. `device`: user 1's holds the device save; another user's
+    /// (`<save>_user<N>`) only its own folder, under the same names.
+    static func scan(_ save: URL, device: Bool = true) -> Snapshot? {
         var scan = Scan()
-        for (folder, name) in [(save.path, "save"), (save.path + "_device", "save_device")]
+        let folders = [(save.path, "save"), (save.path + "_device", "save_device")]
+        for (folder, name) in folders.prefix(device ? 2 : 1)
         where hasEntries(folder) {
             guard scan.walk(folder, name) else { return nil }
         }
         guard scan.files > 0 else { return Snapshot(hash: "", saved: nil) }
+        for (folder, name) in folders.prefix(device ? 2 : 1) {
+            switch sizeRecord(at: folder + ".size") {
+            case .none: continue
+            case .unreadable: return nil
+            case .record(let canonical, let saved): scan.sizeEntry(name + ".size", canonical, saved: saved)
+            }
+        }
         let hash = scan.sha.finalize().prefix(16).map { String(format: "%02x", $0) }.joined()
         return Snapshot(hash: hash, saved: Date(timeIntervalSince1970: TimeInterval(scan.saved)))
     }
@@ -151,6 +163,19 @@ public enum CloudSave {
                 }
             }
             return true
+        }
+
+        /// pack_size_entry: type 3, no guest name, the record's own time among the save's.
+        mutating func sizeEntry(_ rel: String, _ canonical: [UInt8], saved time: Int64) {
+            let relBytes = Array(rel.utf8)
+            var header = [UInt8](repeating: 0, count: 16)
+            header[0] = 3
+            header.replaceSubrange(2..<4, with: withUnsafeBytes(of: UInt16(relBytes.count).littleEndian, Array.init))
+            header.replaceSubrange(8..<16, with: withUnsafeBytes(of: UInt64(canonical.count).littleEndian, Array.init))
+            sha.update(data: header)
+            sha.update(data: relBytes)
+            sha.update(data: canonical)
+            saved = max(saved, time)
         }
 
         private mutating func entry(_ path: String, _ rel: String, _ info: Darwin.stat, file: Bool) -> Bool {

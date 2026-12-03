@@ -37,14 +37,17 @@ extension Library {
     /// A play whose save is settled: straight on, or after the cloud's save is compared with it.
     func playChecked(_ game: Game, appSave: URL?) {
         let target = Self.cloudSaveTarget(cloudSaves)
+        // the user the game opens with: the host asks only about that user's save (save_sync.c allow_choice)
+        let user = accountUser(for: game, save: appSave)
         guard let id = game.titleID,
             let cloud = CloudSave.file(
-                target: target, titleID: id, home: FileManager.default.homeDirectoryForCurrentUser),
-            let save = appSave ?? game.buildFolder?.appending(path: "run/save", directoryHint: .isDirectory)
+                target: target, titleID: id, home: FileManager.default.homeDirectoryForCurrentUser, user: user),
+            let base = appSave ?? game.buildFolder?.appending(path: "run/save", directoryHint: .isDirectory)
         else { return run(.play, game, appSave: appSave) }
         guard checkingCloudSaves.insert(game.id).inserted else { return }
+        let save = AccountUsers.saveFolder(base, slot: user)
         Task {
-            let check = await Self.checkCloud(save: save, cloud: cloud, titleID: id)
+            let check = await Self.checkCloud(save: save, cloud: cloud, titleID: id, device: user == 1)
             checkingCloudSaves.remove(game.id)
             switch check {
             case .nothingToChoose:
@@ -87,8 +90,9 @@ extension Library {
     /// Off the main thread, as reading a file iCloud keeps only listed downloads it first. A cloud that doesn't answer
     /// within the host's own wait (FETCH_MS) is unread: the host doesn't wait for it again, and keeps both saves when
     /// both changed.
-    nonisolated static func checkCloud(save: URL, cloud: URL, titleID: String, timeout: TimeInterval = 10)
-        async -> CloudSave.Check
+    nonisolated static func checkCloud(
+        save: URL, cloud: URL, titleID: String, device: Bool = true, timeout: TimeInterval = 10
+    ) async -> CloudSave.Check
     {
         let answered = OSAllocatedUnfairLock(initialState: false)
         return await withCheckedContinuation { continuation in
@@ -100,7 +104,7 @@ extension Library {
                 if first { continuation.resume(returning: check) }
             }
             DispatchQueue.global(qos: .userInitiated).async {
-                finish(CloudSave.check(save: save, cloud: cloud, titleID: titleID))
+                finish(CloudSave.check(save: save, cloud: cloud, titleID: titleID, device: device))
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { finish(.cloudUnread) }
         }

@@ -886,6 +886,8 @@ public final class Library {
         // spelled out either way, so the shell's environment can't decide
         if kind == .play {
             command.environment["NXPLAY_SAVE"] = appSave == nil ? "nxplay" : "app"
+            // the local user the game opens with (Library+AccountUser.swift), user 1 too
+            command.environment["DM_USER"] = String(accountUser(for: game, save: appSave))
             // with cloud saves on, every play says NX Play asks: the host then never picks between two changed saves
             if command.environment["DM_SAVE_SYNC"] != "0" {
                 command.environment["DM_SAVE_SYNC_CHOICE"] = cloudChoice.environment
