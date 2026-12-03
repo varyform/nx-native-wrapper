@@ -78,7 +78,7 @@ extension Library {
     }
 
     /// The games pinned to their own checkout, by game: another folder of the same game may not be.
-    var ownRepos: [Game.ID: URL] {
+    nonisolated static func ownRepos(of games: [Game]) -> [Game.ID: URL] {
         var own: [Game.ID: URL] = [:]
         for game in games {
             guard let repo = Self.ownRepo(in: game.folder) else { continue }
@@ -88,7 +88,7 @@ extension Library {
     }
 
     /// What nxnative says about each game, by game, from the checkout it builds with: a pinned game's from its own.
-    static func gameProfiles(of games: [Game], repo: URL, own: [Game.ID: URL]) -> [Game.ID: GameProfile] {
+    nonisolated static func gameProfiles(of games: [Game], repo: URL, own: [Game.ID: URL]) -> [Game.ID: GameProfile] {
         var wanted: [URL: Set<String>] = [:]
         for game in games {
             guard let id = game.titleID?.uppercased() else { continue }

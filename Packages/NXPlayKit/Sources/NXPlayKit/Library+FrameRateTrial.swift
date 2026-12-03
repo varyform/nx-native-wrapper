@@ -30,9 +30,9 @@ extension Library {
 
     /// The list with NX Play's row, when the build has no Frame rate of its own (the caller leaves out the games
     /// nxnative has a profile for).
-    static func withFrameRateTrial(_ list: LauncherSettings) -> LauncherSettings {
+    static func withFrameRateTrial(_ list: LauncherSettings, row: LauncherSetting) -> LauncherSettings {
         guard list["DM_FPS_TARGET"] == nil, list[frameRateTrial] == nil else { return list }
-        return LauncherSettings(titleID: list.titleID, settings: list.settings + [frameRateTrialSetting])
+        return LauncherSettings(titleID: list.titleID, settings: list.settings + [row])
     }
 
     /// Each game's rate by title ID.

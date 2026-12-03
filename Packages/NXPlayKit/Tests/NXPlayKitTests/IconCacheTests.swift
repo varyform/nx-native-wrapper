@@ -101,4 +101,15 @@ import Testing
         let (first, second) = await (one, two)
         #expect(first.image === second.image)
     }
+
+    /// A card's redraw reads the date at most every two seconds, unless the games changed in between.
+    @Test func aRedrawReadsTheDateAgainOnlyAfterTheGamesChange() throws {
+        let url = try writeJPEG("redraw.jpg", width: 64, height: 64)
+        let before = IconCache.recentVersion(of: url)
+        try FileManager.default.setAttributes(
+            [.modificationDate: before.modified.addingTimeInterval(60)], ofItemAtPath: url.path)
+        #expect(IconCache.recentVersion(of: url) == before)
+        IconCache.forgetVersions()
+        #expect(IconCache.recentVersion(of: url) != before)
+    }
 }

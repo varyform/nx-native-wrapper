@@ -31,7 +31,7 @@ struct GameIcon: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 10))
             // with the file's date: a rebuild or newer eShop art replaces the file under the same URL
-            .task(id: url.map(IconCache.version(of:))) {
+            .task(id: url.map(IconCache.recentVersion(of:))) {
                 guard let url else {
                     loaded = nil
                     return
@@ -79,8 +79,22 @@ enum IconCache {
         url.removeCachedResourceValue(forKey: .contentModificationDateKey)
         let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
             .contentModificationDate
-        return Version(url: url, modified: modified ?? .distantPast)
+        let version = Version(url: url, modified: modified ?? .distantPast)
+        versions[url] = (version, .now)
+        return version
     }
+
+    /// For a card's redraw, which asks every time: while scrolling hundreds of cards that was a file read each time. A
+    /// date read stands for two seconds, or until the games or their eShop art change (forgetVersions).
+    static func recentVersion(of url: URL) -> Version {
+        if let known = versions[url], -known.read.timeIntervalSinceNow < 2 { return known.version }
+        return version(of: url)
+    }
+
+    private static var versions: [URL: (version: Version, read: Date)] = [:]
+
+    /// A build or new eShop art can have replaced icons: read their dates again.
+    static func forgetVersions() { versions.removeAll() }
 
     /// What was last loaded, without touching the file: it may be an older version until `loadThumbnail` has run.
     static func thumbnail(at url: URL) -> IconThumbnail? { thumbnails[url] }

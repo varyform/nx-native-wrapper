@@ -476,22 +476,35 @@ public final class Library {
         return env
     }
 
+    /// Reads the games from the disk now; coming back to the app does it in the background (refreshInBackground).
     public func refresh() {
+        diskGeneration += 1
+        apply(LibraryDisk.read(roots: roots, repo: repoURL))
+    }
+
+    var repoURL: URL {
+        URL(filePath: (nxnativePath as NSString).expandingTildeInPath, directoryHint: .isDirectory)
+    }
+
+    /// What a read found. Only what changed is set: an unchanged list would still redraw every card.
+    func apply(_ disk: LibraryDisk) {
         let fm = FileManager.default
-        let repo = (nxnativePath as NSString).expandingTildeInPath
-        needsSetup =
+        let setup =
             !isScreenshot
-            && (!fm.fileExists(atPath: repo + "/scripts/build_ipa_from_nsp.py")
+            && (!fm.fileExists(atPath: repoURL.path + "/scripts/build_ipa_from_nsp.py")
                 || !fm.isExecutableFile(atPath: AppHome.venv.appending(path: "bin/python3").path)
                 || !AppHome.venvIsCurrent)
-        games = GameScanner.scan(roots: roots)
-        let own = ownRepos
-        let repoURL = URL(filePath: repo, directoryHint: .isDirectory)
+        if needsSetup != setup { needsSetup = setup }
+        if games != disk.games {
+            IconCache.forgetVersions()
+            games = disk.games
+        }
         // before the lists: a game nxnative has a profile for gets no frame rate of NX Play's (Library+FrameRateTrial)
-        gameProfiles = Self.gameProfiles(of: games, repo: repoURL, own: own)
-        readSettingsLists()
+        if gameProfiles != disk.profiles { gameProfiles = disk.profiles }
+        let lists = withFrameRateTrials(disk.lists)
+        if settingsLists != lists { settingsLists = lists }
         writeMissingSettingsLists()
-        refreshNews(repo: repoURL, own: own)
+        refreshNews(repo: repoURL, own: disk.ownRepos)
         fetchBanners()
         watchCopies()
     }
@@ -572,7 +585,7 @@ public final class Library {
 
     /// Title IDs nxnative has a game profile for (dm/games/<title ID>/game.tsv). A game without one is surveyed and
     /// packed from a provisional profile guessed from its files, which may not boot.
-    static func profiles(repo: String) -> Set<String> {
+    nonisolated static func profiles(repo: String) -> Set<String> {
         let folder = URL(filePath: repo, directoryHint: .isDirectory).appending(path: "dm/games")
         let fm = FileManager.default
         let names = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
@@ -580,6 +593,9 @@ public final class Library {
             names.filter { fm.fileExists(atPath: folder.appending(path: "\($0)/game.tsv").path) }
                 .map { $0.uppercased() })
     }
+
+    /// Counts the reads of the disk, so a background read that a later one overtook leaves its result unused.
+    @ObservationIgnored var diskGeneration = 0
 
     @ObservationIgnored private var copyWatch: Task<Void, Never>?
 
@@ -591,7 +607,7 @@ public final class Library {
             try? await Task.sleep(for: .seconds(3))
             guard let self, !Task.isCancelled else { return }
             copyWatch = nil
-            refresh()
+            refreshInBackground()
         }
     }
 
@@ -640,7 +656,10 @@ public final class Library {
                 await MainActor.run {
                     guard let self else { return }
                     if let banner = found.banner { self.banners[id] = banner }
-                    if let icon = found.icon { self.eshopIcons[id] = icon }
+                    if let icon = found.icon {
+                        IconCache.forgetVersions()
+                        self.eshopIcons[id] = icon
+                    }
                     if let info = found.info { self.titleInfo[id] = info }
                 }
             }

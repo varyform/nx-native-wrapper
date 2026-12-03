@@ -76,7 +76,7 @@ public struct RootView: View {
             .onReceive(
                 NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             ) { _ in
-                library.refresh()
+                library.refreshInBackground()
                 library.refreshDevices()
                 NSApp.dockTile.badgeLabel = nil  // a failure seen
             }

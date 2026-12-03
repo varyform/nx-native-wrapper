@@ -143,7 +143,7 @@ import Testing
     }
 
     @MainActor @Test func aPlayPassesTheModsAndSaysThem() throws {
-        let suite = "nxplay-mods-\(UUID().uuidString)"
+        let suite = testDefaultsName()
         let library = Library(defaults: UserDefaults(suiteName: suite)!, isScreenshot: true)
         let game = game
         try FileManager.default.removeItem(at: mods)
@@ -201,7 +201,7 @@ import Testing
     }
 
     @MainActor @Test func movingAndTurningOffSaveTheOrder() async throws {
-        let suite = "nxplay-mods-\(UUID().uuidString)"
+        let suite = testDefaultsName()
         let library = Library(defaults: UserDefaults(suiteName: suite)!, isScreenshot: true)
         let game = game
         for name in ["a", "b", "c"] { try mod(name, ["x"]) }

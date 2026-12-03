@@ -4,6 +4,11 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Fixed
+
+- **Searching from the bottom of the grid shows the results:** the grid goes back to the top when the search or the filter changes, instead of staying scrolled past a shorter list.
+- **Switching back to NX Play no longer pauses with a big library:** it rereads the games folders in the background, and a game's settings list only when its build rewrote it. With 800 games the pause was about a second.
+
 ## 2.13.0 — 2026-12-03
 
 ### Added

@@ -179,15 +179,24 @@ extension Library {
 
     /// The list nxplay wrote for the game; nil before its first build.
     public func gameSettings(for game: Game) -> LauncherSettings? {
-        settingsFile(for: game).flatMap(LauncherSettings.read).map {
-            profile(game) == nil ? Self.withFrameRateTrial($0) : $0
+        LibraryDisk.settingsList(of: game).map {
+            profile(game) == nil ? Self.withFrameRateTrial($0, row: Self.frameRateTrialSetting) : $0
         }
     }
 
     func readSettingsLists() {
-        settingsLists = Dictionary(
-            games.compactMap { game in gameSettings(for: game).map { (game.id, $0) } },
-            uniquingKeysWith: { a, _ in a })
+        settingsLists = withFrameRateTrials(LibraryDisk.settingsLists(of: games))
+    }
+
+    /// The lists as the builds wrote them, with NX Play's Frame rate row for the games nxnative has no profile for.
+    /// The row asks the screens, so here on the main thread rather than with the read.
+    func withFrameRateTrials(_ lists: [Game.ID: LauncherSettings]) -> [Game.ID: LauncherSettings] {
+        guard lists.keys.contains(where: { gameProfiles[$0] == nil }) else { return lists }
+        let row = Self.frameRateTrialSetting
+        return Dictionary(
+            uniqueKeysWithValues: lists.map { id, list in
+                (id, gameProfiles[id] == nil ? Self.withFrameRateTrial(list, row: row) : list)
+            })
     }
 
     /// The list, written first when it's missing or older than the launcher (a rebuild may change it): nxplay

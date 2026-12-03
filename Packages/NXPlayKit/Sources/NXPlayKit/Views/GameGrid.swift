@@ -17,6 +17,8 @@ struct GameGrid: View {
             alignment: .top)
     ]
 
+    @State private var position = ScrollPosition(edge: .top)
+
     var body: some View {
         let shown = library.shownGames
         let extracted = shown.filter(\.isExtracted)
@@ -47,6 +49,7 @@ struct GameGrid: View {
                     .padding(.horizontal, Self.margin - Self.cardInset)
                 }
             }
+            .scrollPosition($position)
             .background(.background)
             // ahead of scrolling, so no card shows up before its icon
             .task(id: icons) {
@@ -58,6 +61,9 @@ struct GameGrid: View {
             .onChange(of: library.selection) {
                 withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(library.selection) }
             }
+            // a shorter list from the bottom of a long one would leave its games above, out of sight
+            .onChange(of: library.search) { position.scrollTo(edge: .top) }
+            .onChange(of: library.filter) { position.scrollTo(edge: .top) }
         }
     }
 

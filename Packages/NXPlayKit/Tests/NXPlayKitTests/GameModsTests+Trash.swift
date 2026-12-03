@@ -71,6 +71,6 @@ extension GameModsTests {
     }
 
     @MainActor static func library() -> Library {
-        Library(defaults: UserDefaults(suiteName: "nxplay-mods-\(UUID().uuidString)")!, isScreenshot: true)
+        Library(defaults: UserDefaults(suiteName: testDefaultsName())!, isScreenshot: true)
     }
 }
