@@ -71,7 +71,7 @@ if [[ "$developer" == *.app/Contents/Developer ]]; then
   elif (( !check )) && [[ -n "${SUDO_ASKPASS:-}" ]]; then
     step "first launch done (license, components)" "Xcode's first launch failed: sudo xcodebuild -runFirstLaunch" "${sudo_cmd[@]}" xcodebuild -runFirstLaunch
   else fail "Xcode needs its first launch (license, components): sudo xcodebuild -runFirstLaunch"; fi
-  if xcodebuild -showsdks 2>/dev/null | grep -q iphoneos; then ok "iOS platform"
+  if grep -q iphoneos <<< "$(xcodebuild -showsdks 2>/dev/null)"; then ok "iOS platform"
   else warn "no iOS platform: IPAs and Install on Device need it: xcodebuild -downloadPlatform iOS"; fi
   # every build compiles the game's shaders with it; from Xcode 26 on it is a separate download
   if xcrun metal --version > /dev/null 2>&1; then ok "Metal compiler ($(xcrun metal --version 2>/dev/null | head -1 | sed 's/^Apple metal version //'))"
@@ -125,7 +125,7 @@ if [[ -f "$repo/scripts/build_ipa_from_nsp.py" ]]; then
   # nxnative's extractor and shader translator are native executables from 641636e2 (2026-11-10) on; an older
   # checkout builds the extractor with .NET 10 at every run
   if [[ ! -x "$repo/dm/tools/nx_extract_bin/nx_extract" ]]; then
-    if dotnet --list-sdks 2>/dev/null | grep -qE '^(1[0-9]|[2-9][0-9])\.'; then ok ".NET SDK $(dotnet --list-sdks | tail -1 | awk '{print $1}') (this nxnative still needs it)"
+    if grep -qE '^(1[0-9]|[2-9][0-9])\.' <<< "$(dotnet --list-sdks 2>/dev/null)"; then ok ".NET SDK $(dotnet --list-sdks | tail -1 | awk '{print $1}') (this nxnative still needs it)"
     else fail "this nxnative is from before 2026-11-10 and needs the .NET 10 SDK: update nxnative, or brew install --cask dotnet-sdk"; fi
   fi
   if [[ -n "$tested" && -n "$here" && "$here" != "$tested" ]]; then

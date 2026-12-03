@@ -83,7 +83,7 @@ xcodebuild -project NXPlay.xcodeproj -scheme NXPlay -configuration Release -dest
   CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO   # no get-task-allow (debugger attach): notarization refuses it
 app="$out/derived/Build/Products/Release/$app_name.app"
 codesign --verify --strict --deep "$app"
-if codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q get-task-allow; then
+if grep -q get-task-allow <<< "$(codesign -d --entitlements - --xml "$app" 2>/dev/null)"; then
   die "the app still has the get-task-allow entitlement, which notarization refuses"
 fi
 [[ -z "$(/usr/libexec/PlistBuddy -c 'Print :NXSourceRoot' "$app/Contents/Info.plist")" ]] || die "the app still names the checkout"

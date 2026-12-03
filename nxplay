@@ -145,7 +145,7 @@ safety_of() { local real; real="$(real_dir "$1")"; echo "$(dirname "$real")/.$(b
 can_clone() {
   local dev
   dev="$(df -P "$1" 2> /dev/null | awk 'NR == 2 { print $1 }')"
-  [[ -n "$dev" ]] && mount | grep -F "$dev on " | grep -q '(apfs,'
+  [[ -n "$dev" ]] && grep -q '(apfs,' <<< "$(mount | grep -F "$dev on ")"
 }
 
 # The clone of the build, made before its rebuild; nothing on a drive without clones, or without the free space the
@@ -896,7 +896,7 @@ push_game_files() {
   identity="$(cd "$repo" && python3 -I dm/tools/romfs_image.py --identity "$image" 2> /dev/null)" || identity=""
   size="$(stat -f %z "$image")"
   afc() { afcclient -u "$udid" --container "$bundle" -- "$@"; }
-  if command -v afcclient > /dev/null && afc info /Documents 2> /dev/null | grep -q S_IFDIR; then via=afc; fi
+  if command -v afcclient > /dev/null && grep -q S_IFDIR <<< "$(afc info /Documents 2> /dev/null)"; then via=afc; fi
   if (( !push_again )) && [[ -n "$identity" && "$(cat "$stamp" 2> /dev/null)" == "$bundle $identity" ]]; then
     if [[ "$via" == devicectl ]]; then
       say "nxplay: the device has had these game files since they were copied before (Copy the game files again sends them anew, after the app was deleted)"
