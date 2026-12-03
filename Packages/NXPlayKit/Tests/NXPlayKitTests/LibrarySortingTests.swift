@@ -62,6 +62,32 @@ import Testing
         #expect(shown(.switch2, "mario").isEmpty)
     }
 
+    static let genres = [
+        "Zelda": ["Action", "Adventure"], "animal": ["Puzzle"], "Mario": ["Action", "Platformer"],
+        "Mario copy": ["Action", "Platformer"],
+    ]
+
+    @Test func aGenreNarrowsTheFilterAndTheSearchFindsGenres() {
+        func shown(_ filter: Library.GameFilter, _ genre: String?, _ search: String = "") -> [String] {
+            Library.filtered(
+                Self.games, search: search, filter: filter, genre: genre,
+                genres: { Self.genres[$0.folder.lastPathComponent] ?? [] }
+            ) { $0.state == .extracted }.map(\.folder.lastPathComponent)
+        }
+        #expect(shown(.all, "Action") == ["Zelda", "Mario", "Mario copy"])
+        #expect(shown(.all, "Puzzle") == ["animal"])
+        #expect(shown(.needsAttention, "Action") == ["Mario"])
+        #expect(shown(.all, nil, "platform") == ["Mario", "Mario copy"])
+        #expect(shown(.all, "Action", "zel") == ["Zelda"])
+        #expect(shown(.all, "Racing").isEmpty)
+    }
+
+    @Test func genresCountTheirGamesMostFirst() {
+        let counts = Library.genreCounts(Self.games) { Self.genres[$0.folder.lastPathComponent] ?? [] }
+        #expect(counts.map(\.genre) == ["Action", "Platformer", "Adventure", "Puzzle"])
+        #expect(counts.map(\.count) == [3, 2, 1, 1])
+    }
+
     @Test func rotatingSkipsFiltersWithNoGames() {
         let empty: Set<Library.GameFilter> = [.switch2, .kept]
         func next(_ filter: Library.GameFilter, forward: Bool = true) -> Library.GameFilter {

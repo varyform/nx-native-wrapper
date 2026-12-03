@@ -23,8 +23,27 @@ extension Library {
     /// The games the grid and the list show, in the order they show them.
     public var shownGames: [Game] {
         Self.sorted(
-            Self.filtered(games, search: search, filter: filter, needsAttention: needsAttention),
+            Self.filtered(
+                games, search: search, filter: filter, genre: genre, genres: genres(of:),
+                needsAttention: needsAttention),
             by: sort, ascending: sortAscending)
+    }
+
+    /// The eShop's genres for the game; none before its eShop details have come in, or for a game the eShop doesn't
+    /// list.
+    public func genres(of game: Game) -> [String] { info(for: game)?.categories ?? [] }
+
+    /// Every genre of the games here, with how many games have it: most first, then by name.
+    public var genreCounts: [(genre: String, count: Int)] { Self.genreCounts(games, genres: genres(of:)) }
+
+    nonisolated static func genreCounts(_ games: [Game], genres: (Game) -> [String]) -> [(genre: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for game in games {
+            for genre in Set(genres(game)) { counts[genre, default: 0] += 1 }
+        }
+        return counts.map { (genre: $0.key, count: $0.value) }.sorted {
+            $0.count != $1.count ? $0.count > $1.count : $0.genre.localizedStandardCompare($1.genre) == .orderedAscending
+        }
     }
 
     /// A new order: `ascending` nil goes the order's natural way (the toolbar), the list's headers say which.
@@ -36,7 +55,9 @@ extension Library {
     /// View › Show › Next/Previous Filter: the filter after (or before) this one, round to All Games.
     public func rotateFilter(forward: Bool = true) {
         filter = Self.nextFilter(after: filter, forward: forward) { [self] in
-            !Self.filtered(games, search: "", filter: $0, needsAttention: needsAttention).isEmpty
+            !Self.filtered(
+                games, search: "", filter: $0, genre: genre, genres: genres(of:), needsAttention: needsAttention
+            ).isEmpty
         }
     }
 
@@ -59,13 +80,17 @@ extension Library {
         game.state == .extracted || game.macAppOutdated || !news(game).isEmpty
     }
 
-    /// Those with every word of the search in their name, title ID or folder name, that the filter lets through.
+    /// Those with every word of the search in their name, title ID, folder name or genres, that the filter and the
+    /// genre let through.
     nonisolated static func filtered(
-        _ games: [Game], search: String, filter: GameFilter, needsAttention: (Game) -> Bool
+        _ games: [Game], search: String, filter: GameFilter, genre: String? = nil,
+        genres: (Game) -> [String] = { _ in [] }, needsAttention: (Game) -> Bool
     ) -> [Game] {
         let words = search.split(whereSeparator: \.isWhitespace).map(String.init)
         return games.filter { game in
-            let fields = [game.name, game.titleID ?? "", game.folder.lastPathComponent]
+            let gameGenres = genres(game)
+            if let genre, !gameGenres.contains(genre) { return false }
+            let fields = [game.name, game.titleID ?? "", game.folder.lastPathComponent] + gameGenres
             let found = words.allSatisfy { word in
                 fields.contains { $0.localizedStandardContains(word) }
             }

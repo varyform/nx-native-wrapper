@@ -64,6 +64,7 @@ struct GameGrid: View {
             // a shorter list from the bottom of a long one would leave its games above, out of sight
             .onChange(of: library.search) { position.scrollTo(edge: .top) }
             .onChange(of: library.filter) { position.scrollTo(edge: .top) }
+            .onChange(of: library.genre) { position.scrollTo(edge: .top) }
         }
     }
 

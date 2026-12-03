@@ -178,6 +178,9 @@ public final class Library {
     }
     /// The games the grid and the list show; every game again at the next launch, so none seems to have gone.
     public var filter: GameFilter = .all
+    /// The one genre the grid and the list show, as the eShop names it (TitleInfo.categories); nil for every genre.
+    /// Not kept either.
+    public var genre: String?
 
     public internal(set) var teams: [AppleTeam] = []
     public internal(set) var devices: [Device] = []
