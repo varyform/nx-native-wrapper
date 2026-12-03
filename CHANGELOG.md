@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.13.0 — 2026-12-03
+
 ### Added
 
 - **User** in Game Settings' Game tab, once a game has added a local user from its own user picker: the user the next play opens with, by the name the game shows, for nxnative's new local users (`DM_USER`, nxnative 2589dfc5). The game's Mac app opens with the same user. Play's question when the cloud's save and this Mac's both changed is about that user's save.
