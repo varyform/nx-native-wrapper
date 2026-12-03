@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.14.0 — 2026-12-03
+
 ### Added
 
 - **Genre** in the Sort and Filter menu (and View › Show): shows only the games of one of the eShop's genres, most common first with how many games have each. The search finds genres too, so "rpg" lists the RPGs.
