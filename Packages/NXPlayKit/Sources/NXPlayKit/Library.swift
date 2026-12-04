@@ -51,6 +51,7 @@ public final class Library {
         static let remoteID = "remoteID"
         static let deviceGames = "deviceGames"
         static let frameRateTrials = "frameRateTrials"
+        static let buttonMap = "buttonMap"
     }
 
     /// How a game's players map to the controllers (nxnative's dm/host/front_mac.m): each controller a player of its
@@ -1110,8 +1111,12 @@ public final class Library {
             // environment)
             arguments = (consoleMode ? ["--fullscreen"] : []) + lang + [game.folder.path]
             choices.forEach { environment[$0.key] = $0.value }
-            if !choices.isEmpty {
-                environment["NXPLAY_SETTINGS"] = choices.keys.sorted().joined(separator: " ")
+            // the game's own button map over the global one: kept in its store, not a row of its list
+            let map = buttonMap(for: game)
+            environment[Self.padMap] = map.isDefault ? nil : map.spec
+            let said = choices.keys.sorted() + (map.isDefault ? [] : [Self.padMap])
+            if !said.isEmpty {
+                environment["NXPLAY_SETTINGS"] = said.joined(separator: " ")
             }
             // the host reads it from the environment start_mac.sh inherits; off means off, not the shell's
             environment["DM_SAVE_SYNC"] = Self.cloudSaveTarget(cloudSaves)

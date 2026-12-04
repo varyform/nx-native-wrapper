@@ -45,6 +45,7 @@ extension Library {
     public func clearOwn(_ settings: LauncherSettings, for game: Game) {
         guard let choices = choices(for: game) else { return }
         settings.settings.forEach { choices.set(nil, for: $0.env) }
+        choices.set(nil, for: Self.padMap)
         if settings[Self.frameRateTrial] != nil { setFrameRateTrial(nil, for: game) }
         choicesRevision += 1
     }

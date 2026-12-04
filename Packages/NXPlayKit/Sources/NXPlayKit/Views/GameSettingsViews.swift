@@ -29,6 +29,7 @@ struct GlobalGameSettings: View {
                 .foregroundStyle(.secondary)
             }
             ControllerSettings()
+            GlobalButtonMapSection()
         }
         .settingsPage()
     }
@@ -91,7 +92,8 @@ struct GameSettingsSheet: View {
             HStack {
                 Button("Use Global Settings") { list.map { library.clearOwn($0, for: game) } }
                     .disabled(
-                        !(list?.settings.contains { library.own($0, for: game) != nil } ?? false))
+                        !(list?.settings.contains { library.own($0, for: game) != nil } ?? false)
+                            && library.ownButtonMap(for: game) == nil)
                 Text(
                     library.isBusy(game)
                         ? "Changes apply the next time the game starts."
@@ -156,6 +158,10 @@ extension GameSettingsSheet {
                     follows: follows, followsLabel: "",
                     resetHelp: "Reset to \(global == nil ? "default" : "global"): \(setting.title(for: follows))"
                 ) { library.setOwn($0, setting, for: game) }
+            }
+            // the button map isn't a row of the list: with the controls, or on the first tab without them
+            if section == "Controls" || (!sections(list).contains("Controls") && section == sections(list).first) {
+                GameButtonMapSection(game: game)
             }
         } else {
             Section {

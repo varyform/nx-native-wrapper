@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **Buttons** in Settings › Games: swap A/B and X/Y so an Xbox or PlayStation controller goes by its labels, or choose what each button presses. A game can have its own in Game Settings › Controls, which its Mac app uses too. It needs a game built with nxnative from 2026-12-04 on (`DM_PAD_MAP`).
+
 ### Fixed
 
 - **No second Controllers in the background in Game Settings:** games built with nxnative from 2026-12-04 on list it among their own settings, where it did nothing, since Settings › Controllers' toggle decides every play. It now shows only there.
