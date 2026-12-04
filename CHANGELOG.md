@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.16.0 — 2026-12-04
+
 ### Added
 
 - **Keyboards as players of their own** in Settings › Games › Controllers › Players: the keyboards join at their first key press, together as one more player or each keyboard as its own (nxnative's `DM_KBD_PLAYER`, games built from 2026-12-05 on). Each keyboard needs Input Monitoring, which the first play asks for.
