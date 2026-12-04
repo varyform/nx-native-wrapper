@@ -55,10 +55,12 @@ public final class Library {
     }
 
     /// How a game's players map to the controllers (nxnative's dm/host/front_mac.m): each controller a player of its
-    /// own with the keyboard on player 1 (nxnative's default), the keyboard player 1 alone (DM_KBD_PLAYER=own), or
-    /// every controller player 1 (DM_PAD_MERGE=1, nxnative's behaviour before local co-op).
+    /// own with the keyboard on player 1 (nxnative's default), the keyboard player 1 alone (DM_KBD_PLAYER=own), the
+    /// keyboards one more player joining at a key press (separate) or each keyboard a player of its own (each,
+    /// nxnative from 2026-12-05 on), or every controller player 1 (DM_PAD_MERGE=1, nxnative's behaviour before local
+    /// co-op). nxnative's own Keyboard mode row is hidden for it (LibraryDisk.setByNXPlay).
     public enum ControllerPlayers: String, CaseIterable, Sendable {
-        case each, keyboardOwn, merged
+        case each, keyboardOwn, keyboardsTogether, keyboardEach, merged
     }
 
     /// The games as cards with their icons, or as a sortable list.
@@ -1140,9 +1142,16 @@ public final class Library {
 
     /// nxnative's switches for the controller settings, each said either way so the shell's environment can't decide.
     static func controllerEnvironment(_ players: ControllerPlayers, inBackground: Bool = false) -> [String: String?] {
-        [
+        let keyboard: String? =
+            switch players {
+            case .keyboardOwn: "own"
+            case .keyboardsTogether: "separate"
+            case .keyboardEach: "each"
+            case .each, .merged: nil
+            }
+        return [
             "DM_PAD_MERGE": players == .merged ? "1" : "0",
-            "DM_KBD_PLAYER": players == .keyboardOwn ? "own" : nil,
+            "DM_KBD_PLAYER": keyboard,
             "DM_PAD_BACKGROUND": inBackground ? "1" : "0",
             "DM_FOCUS_KEEP": inBackground ? "1" : "0",
         ]

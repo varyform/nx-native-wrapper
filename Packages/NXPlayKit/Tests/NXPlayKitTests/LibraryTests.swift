@@ -353,6 +353,12 @@ import Testing
         #expect(
             Library.controllerEnvironment(.merged)
                 == inFront.merging(["DM_PAD_MERGE": "1", "DM_KBD_PLAYER": nil]) { $1 })
+        #expect(
+            Library.controllerEnvironment(.keyboardsTogether)
+                == inFront.merging(["DM_PAD_MERGE": "0", "DM_KBD_PLAYER": "separate"]) { $1 })
+        #expect(
+            Library.controllerEnvironment(.keyboardEach)
+                == inFront.merging(["DM_PAD_MERGE": "0", "DM_KBD_PLAYER": "each"]) { $1 })
         // in the background the game keeps running too, or one that pauses out of focus would sit still
         #expect(
             Library.controllerEnvironment(.each, inBackground: true) == [

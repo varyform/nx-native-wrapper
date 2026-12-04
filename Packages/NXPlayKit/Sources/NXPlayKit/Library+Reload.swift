@@ -30,8 +30,9 @@ struct LibraryDisk: Sendable {
     }
 
     /// Rows NX Play sets itself on every play, from its own settings: a game's row would show a choice the play then
-    /// overrides. Controllers in the background (nxnative from 2026-12-04 on) is Settings › Controllers' toggle.
-    static let setByNXPlay: Set<String> = ["DM_PAD_BACKGROUND"]
+    /// overrides. Controllers in the background (nxnative from 2026-12-04 on) is Settings › Controllers' toggle, and
+    /// Keyboard mode (2026-12-05 on) its Players.
+    static let setByNXPlay: Set<String> = ["DM_PAD_BACKGROUND", "DM_KBD_PLAYER"]
 
     private struct Parsed {
         let modified: Date

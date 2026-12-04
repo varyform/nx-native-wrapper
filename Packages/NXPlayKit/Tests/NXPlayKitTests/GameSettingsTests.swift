@@ -143,10 +143,12 @@ import Testing
         #expect(library.playEnvironment(for: game)["DM_PAD_PRESS_TO_JOIN"] == nil)
     }
 
-    /// A build's Controllers in the background row isn't shown: Settings › Controllers' toggle decides every play.
+    /// A build's Controllers in the background and Keyboard mode rows aren't shown: Settings › Controllers decides
+    /// them for every play.
     @Test func aRowNXPlaySetsItselfIsNotAGameSetting() throws {
         let (library, game, store) = try library()
         let row = #"{"env": "DM_PAD_BACKGROUND", "kind": "toggle", "section": "Controls", "label": "Controllers in the background", "note": "", "default": "0", "on": "1", "off": "0"},"#
+            + #"{"env": "DM_KBD_PLAYER", "kind": "choice", "section": "Controls", "label": "Keyboard mode", "note": "", "default": "default", "options": [["default", "Shared"], ["separate", "Separate"], ["each", "Per keyboard"]]},"#
         let json = Self.json.replacingOccurrences(
             of: #"{"env": "DM_RUMBLE", "#, with: row + "\n " + #"{"env": "DM_RUMBLE", "#)
         let build = try #require(game.buildFolder)
@@ -154,6 +156,7 @@ import Testing
         library.refresh()
         #expect(library.settingsLists[game.id]?["DM_RUMBLE"] != nil)
         #expect(library.settingsLists[game.id]?["DM_PAD_BACKGROUND"] == nil)
+        #expect(library.settingsLists[game.id]?["DM_KBD_PLAYER"] == nil)
         #expect(library.gameSettings(for: game)?["DM_PAD_BACKGROUND"] == nil)
         #expect(!library.globalSettings.contains { $0.env == "DM_PAD_BACKGROUND" })
         store.set("1", forKey: "launcher.DM_PAD_BACKGROUND")  // saved by the Mac app's window
