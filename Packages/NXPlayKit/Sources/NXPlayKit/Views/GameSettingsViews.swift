@@ -1,37 +1,63 @@
 import SwiftUI
 
-/// Settings › Games: the values every game uses unless it has its own, then the controllers.
+/// Settings › Games: the values every game uses unless it has its own, a tab per section nxnative gives them (Game,
+/// Controls, Performance), then the controllers. One page of them all was a long scroll.
 struct GlobalGameSettings: View {
     @Environment(Library.self) private var library
+    @AppStorage("gamesSettingsTab") private var chosen = ""
+    private static let controllersTab = "\u{0}controllers"
 
     var body: some View {
-        let settings = library.globalSettings
-        Form {
-            // press to join sits with the players it decides (ControllerSettings)
-            SettingSections(
-                settings: settings.filter { $0.env != Library.pressToJoin }, current: { value($0) }
-            ) { setting in
-                let follows = library.sharedDefault(for: setting.env)
-                let followsLabel = setting.env == "DM_LANG" ? "As built" : "Each game's default"
-                SettingRow(
-                    setting: setting, own: library.globalChoices[setting.env], follows: follows,
-                    followsLabel: followsLabel,
-                    resetHelp: follows.map { "Reset to default: \(setting.title(for: $0))" }
-                        ?? "Reset to \(followsLabel.lowercased())"
-                ) { library.setGlobal($0, for: setting.env) }
+        let settings = library.globalSettings.filter { $0.env != Library.pressToJoin }
+        let sections = settings.map(\.section).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        // a segmented control, not a TabView: in the Settings window a TabView's tabs join the window's own
+        VStack(spacing: 0) {
+            Picker("Section", selection: $chosen) {
+                ForEach(sections, id: \.self) { Text($0).tag($0) }
+                Text("Controllers").tag(Self.controllersTab)
             }
-            Section {
-            } footer: {
-                Text(
-                    "Every game uses these unless it has its own (Game \u{203A} Game Settings\u{2026}). A game that doesn't offer a value keeps its tested default; one without the language plays its regional twin. Console Mode always starts games in full screen. The settings come from each game's build, so a setting only some games have shows once one of them is built."
-                )
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .padding(.top, 16)
+            Form {
+                if chosen == Self.controllersTab {
+                    ControllerSettings()
+                    GlobalButtonMapSection()
+                } else {
+                    // press to join sits with the players it decides (ControllerSettings)
+                    SettingSections(settings: settings, only: chosen, current: { value($0) }) { setting in
+                        let follows = library.sharedDefault(for: setting.env)
+                        let followsLabel = setting.env == "DM_LANG" ? "As built" : "Each game's default"
+                        SettingRow(
+                            setting: setting, own: library.globalChoices[setting.env], follows: follows,
+                            followsLabel: followsLabel,
+                            resetHelp: follows.map { "Reset to default: \(setting.title(for: $0))" }
+                                ?? "Reset to \(followsLabel.lowercased())"
+                        ) { library.setGlobal($0, for: setting.env) }
+                    }
+                    Section {
+                    } footer: {
+                        Text(
+                            "Every game uses these unless it has its own (Game \u{203A} Game Settings\u{2026}). A game that doesn't offer a value keeps its tested default; one without the language plays its regional twin. Console Mode always starts games in full screen. The settings come from each game's build, so a setting only some games have shows once one of them is built."
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    }
+                }
             }
-            ControllerSettings()
-            GlobalButtonMapSection()
+            .formStyle(.grouped)
+            // each tab starts at its top
+            .id(chosen)
         }
-        .settingsPage()
+        .frame(width: 600)
+        .frame(minHeight: 200, maxHeight: .infinity)
+        .onAppear {
+            // the first section's tab, and again when a tab's section is gone (no build offers its settings any more)
+            if chosen != Self.controllersTab && !sections.contains(chosen) {
+                chosen = sections.first ?? Self.controllersTab
+            }
+        }
     }
 
     private func value(_ setting: LauncherSetting) -> String {

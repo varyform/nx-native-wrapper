@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Changed
+
+- **Settings › Games in sections:** Game, Controls, Performance and Controllers each have a tab of their own, instead of one long page.
+
 ## 2.15.0 — 2026-12-04
 
 ### Added
