@@ -29,6 +29,10 @@ struct LibraryDisk: Sendable {
         game.buildFolder.flatMap { read($0.appending(path: LauncherSettings.fileName)) }
     }
 
+    /// Rows NX Play sets itself on every play, from its own settings: a game's row would show a choice the play then
+    /// overrides. Controllers in the background (nxnative from 2026-12-04 on) is Settings › Controllers' toggle.
+    static let setByNXPlay: Set<String> = ["DM_PAD_BACKGROUND"]
+
     private struct Parsed {
         let modified: Date
         let size: Int
@@ -45,7 +49,9 @@ struct LibraryDisk: Sendable {
         if let known = parsed.withLock({ $0[file.path] }), known.modified == modified, known.size == size {
             return known.list
         }
-        let list = LauncherSettings.read(file)
+        let list = LauncherSettings.read(file).map {
+            LauncherSettings(titleID: $0.titleID, settings: $0.settings.filter { !setByNXPlay.contains($0.env) })
+        }
         parsed.withLock { $0[file.path] = Parsed(modified: modified, size: size, list: list) }
         return list
     }

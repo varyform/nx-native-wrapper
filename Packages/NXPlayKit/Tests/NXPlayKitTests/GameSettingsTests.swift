@@ -143,6 +143,23 @@ import Testing
         #expect(library.playEnvironment(for: game)["DM_PAD_PRESS_TO_JOIN"] == nil)
     }
 
+    /// A build's Controllers in the background row isn't shown: Settings › Controllers' toggle decides every play.
+    @Test func aRowNXPlaySetsItselfIsNotAGameSetting() throws {
+        let (library, game, store) = try library()
+        let row = #"{"env": "DM_PAD_BACKGROUND", "kind": "toggle", "section": "Controls", "label": "Controllers in the background", "note": "", "default": "0", "on": "1", "off": "0"},"#
+        let json = Self.json.replacingOccurrences(
+            of: #"{"env": "DM_RUMBLE", "#, with: row + "\n " + #"{"env": "DM_RUMBLE", "#)
+        let build = try #require(game.buildFolder)
+        try Data(json.utf8).write(to: build.appending(path: LauncherSettings.fileName))
+        library.refresh()
+        #expect(library.settingsLists[game.id]?["DM_RUMBLE"] != nil)
+        #expect(library.settingsLists[game.id]?["DM_PAD_BACKGROUND"] == nil)
+        #expect(library.gameSettings(for: game)?["DM_PAD_BACKGROUND"] == nil)
+        #expect(!library.globalSettings.contains { $0.env == "DM_PAD_BACKGROUND" })
+        store.set("1", forKey: "launcher.DM_PAD_BACKGROUND")  // saved by the Mac app's window
+        #expect(library.playEnvironment(for: game)["DM_PAD_BACKGROUND"] == nil)
+    }
+
     /// A play asks macOS for the microphone only with the game's Microphone setting on (nxnative's DM_MIC).
     @Test func onlyTheMicrophoneSettingAsksForTheMicrophone() {
         #expect(Library.wantsMicrophone(["DM_MIC": "1"]))

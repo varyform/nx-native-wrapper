@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Fixed
+
+- **No second Controllers in the background in Game Settings:** games built with nxnative from 2026-12-04 on list it among their own settings, where it did nothing, since Settings › Controllers' toggle decides every play. It now shows only there.
+
 ## 2.14.0 — 2026-12-03
 
 ### Added
