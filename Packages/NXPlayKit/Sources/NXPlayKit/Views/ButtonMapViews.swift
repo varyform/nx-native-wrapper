@@ -65,7 +65,7 @@ private struct ButtonMapRow: View {
     var body: some View {
         let current = map.map(Self.choice) ?? (follows == nil ? .asIs : .global)
         HStack {
-            Picker("Buttons", selection: Binding(get: { current }, set: pick)) {
+            Picker("Buttons", selection: Binding(get: { current }, set: { pick($0) })) {
                 if let follows { Text("Global setting (\(Self.name(follows)))").tag(Choice.global) }
                 Text("As the controller has them").tag(Choice.asIs)
                 Text("Swap A/B and X/Y").tag(Choice.swapped)
