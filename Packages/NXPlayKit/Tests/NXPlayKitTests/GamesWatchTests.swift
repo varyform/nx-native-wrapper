@@ -27,6 +27,9 @@ struct GamesWatchTests {
         try FileManager.default.createDirectory(at: build, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let watch = { FolderWatch.gameChanges(roots: [root]) }
+        // FSEvents can tell of the setup's own folders after a watch starts (on a slow CI runner it did): wait for quiet
+        var tries = 0
+        while tries < 5, try await GameModsTests.first(watch(), after: {}) { tries += 1 }
 
         #expect(try await GameModsTests.first(watch()) { try Data([1]).write(to: build.appending(path: "save")) } == false)
         #expect(try await GameModsTests.first(watch()) { try Data([1]).write(to: root.appending(path: ".DS_Store")) } == false)
