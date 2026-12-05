@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.17.0 — 2026-12-05
+
 ### Changed
 
 - **New games show by themselves:** NX Play watches the games folders, so a game copied in while it stays in front shows with its copy's progress, without a refresh. The toolbar's Refresh button is gone; View › Refresh (⌘R) stays for a file server, where another Mac's changes aren't reported.
