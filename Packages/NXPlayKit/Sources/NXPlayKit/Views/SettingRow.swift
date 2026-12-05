@@ -138,7 +138,7 @@ struct SettingRow: View {
 }
 
 /// Rows grouped by nxnative's sections (Game, Controls, Performance, and any it adds), as its window shows them: the
-/// basic ones first, the rest under Advanced settings. A sub-setting shows only while its parent row has the value it
+/// basic ones first, the rest under an Advanced heading. A sub-setting shows only while its parent row has the value it
 /// needs.
 struct SettingSections<Row: View>: View {
     let settings: [LauncherSetting]
@@ -148,7 +148,6 @@ struct SettingSections<Row: View>: View {
     /// follows its parent row in another section.
     var only: String? = nil
     @ViewBuilder let row: (LauncherSetting) -> Row
-    @AppStorage("showsAdvancedGameSettings") private var showsAdvanced = false
 
     init(
         settings: [LauncherSetting], only: String? = nil, current: @escaping (LauncherSetting) -> String,
@@ -174,19 +173,8 @@ struct SettingSections<Row: View>: View {
         // without any basic setting there's nothing to put first: everything shows
         let hasBasic = here.contains(where: \.isBasic)
         sections(shown.filter { $0.isBasic || !hasBasic }, in: "basic")
-        if hasBasic, shown.contains(where: { !$0.isBasic }) {
-            Section {
-                DisclosureGroup(isExpanded: $showsAdvanced) {
-                } label: {
-                    // the whole row opens it, not only the chevron
-                    Text("Advanced settings")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                        .onTapGesture { withAnimation { showsAdvanced.toggle() } }
-                }
-            }
-            if showsAdvanced { sections(shown.filter { !$0.isBasic }, in: "advanced") }
-        }
+        // the rest under a heading, not behind a disclosure: a tab holds one section, short enough to show it all
+        if hasBasic { sections(shown.filter { !$0.isBasic }, in: "advanced") }
     }
 
     /// A part's sections, identified within it: basic and advanced both have a Game section, and one identity for both
@@ -196,8 +184,13 @@ struct SettingSections<Row: View>: View {
             if !$0.contains($1) { $0.append($1) }
         }
         return ForEach(names.map { (id: "\(part)/\($0)", name: $0) }, id: \.id) { section in
+            let advanced = part == "advanced"
             if only == nil {
-                Section(section.name) {
+                Section(advanced ? "Advanced: \(section.name)" : section.name) {
+                    ForEach(rows.filter { $0.section == section.name }) { row($0) }
+                }
+            } else if advanced {
+                Section("Advanced") {
                     ForEach(rows.filter { $0.section == section.name }) { row($0) }
                 }
             } else {

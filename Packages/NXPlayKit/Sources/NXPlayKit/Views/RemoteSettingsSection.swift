@@ -179,7 +179,7 @@ private struct RemoteAddressesSection: View {
                     }
                 } label: {
                     HStack {
-                        // the whole row opens it, not only the chevron, as Advanced settings in a game's settings
+                        // the whole row opens it, not only the chevron
                         HStack {
                             Text("Addresses")
                             Text("(\(endpoints.count) available)").foregroundStyle(.secondary)

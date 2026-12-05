@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Changed
+
+- **Advanced settings always show:** in Game Settings and Settings › Games they're under an Advanced heading at the end of each tab, instead of behind a disclosure.
+
 ## 2.16.0 — 2026-12-04
 
 ### Added
