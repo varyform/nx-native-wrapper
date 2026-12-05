@@ -51,9 +51,22 @@ extension Library {
             center.addObserver(forName: $0, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self, !self.roots.isEmpty else { return }
+                    self.volumeChanges += 1
                     self.refresh()
                 }
             }
+        }
+    }
+
+    /// Reads the games again whenever one may have come or gone, a copy into a folder included, so a game shows while
+    /// NX Play stays in front too. At most every two seconds: a copy writes all the time. The window runs it for as
+    /// long as it's open, anew when the folders or the disks change (a folder on a disk not there yet has no events).
+    /// A network share only tells of this Mac's own changes, so View › Refresh stays for another Mac's.
+    public func watchGames() async {
+        guard !isScreenshot else { return }  // its games are sample data
+        for await _ in FolderWatch.gameChanges(roots: roots) {
+            refreshInBackground()
+            try? await Task.sleep(for: .seconds(2))
         }
     }
 }

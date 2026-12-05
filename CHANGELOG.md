@@ -6,6 +6,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ### Changed
 
+- **New games show by themselves:** NX Play watches the games folders, so a game copied in while it stays in front shows with its copy's progress, without a refresh. The toolbar's Refresh button is gone; View › Refresh (⌘R) stays for a file server, where another Mac's changes aren't reported.
 - **Advanced settings always show:** in Game Settings and Settings › Games they're under an Advanced heading at the end of each tab, instead of behind a disclosure.
 
 ## 2.16.0 — 2026-12-04

@@ -322,6 +322,8 @@ public final class Library {
     @ObservationIgnored private var terminationObserver: (any NSObjectProtocol)?
     /// A disk mounted or ejected: the games of a folder on it come or go (Library+Folders.swift).
     @ObservationIgnored var volumeObservers: [any NSObjectProtocol] = []
+    /// Bumped when a disk is mounted or ejected: the window starts watching the games folders anew (watchGames).
+    public internal(set) var volumeChanges = 0
     @ObservationIgnored private let saveBackup = SaveBackup()
     @ObservationIgnored private var installObservers: [any NSObjectProtocol] = []
     /// bin/install asked NX Play to quit once nothing is running, to replace it (quitWhenIdleNotification).

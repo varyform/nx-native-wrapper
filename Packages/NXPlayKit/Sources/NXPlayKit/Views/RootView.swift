@@ -73,6 +73,7 @@ public struct RootView: View {
             } message: {
                 Text(library.problem ?? "")
             }
+            .task(id: library.roots.map(\.path) + ["\(library.volumeChanges)"]) { await library.watchGames() }
             .onReceive(
                 NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             ) { _ in
@@ -136,12 +137,6 @@ public struct RootView: View {
                 Label("Add Folder", systemImage: "folder.badge.plus")
             }
             .help("Add a games folder")
-            Button {
-                library.refresh()
-            } label: {
-                Label("Refresh", systemImage: "arrow.clockwise")
-            }
-            .help("Look for new games")
             Button {
                 library.extractAll()
             } label: {

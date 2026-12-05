@@ -11,14 +11,16 @@ enum FolderWatch {
             // FSEvents names real paths, /private/var and not /var, which resolvingSymlinksInPath takes off: the
             // root's real path, the folder under it as given (it may not exist yet)
             let base = root.standardizedFileURL.path
-            let real = realpath(base, nil).map { pointer in
-                defer { free(pointer) }
-                return String(cString: pointer)
-            } ?? base
+            let real = realPath(base)
             let inner = folder.standardizedFileURL.path
             let watched = inner.hasPrefix(base + "/") ? real + inner.dropFirst(base.count) : inner
+            let skipped = Set(ignored.map { watched + "/" + $0 })
             let filter = Filter(
-                folder: watched, ignored: Set(ignored.map { watched + "/" + $0 }), yield: { continuation.yield() })
+                accept: { path in
+                    // an ignored file, and the temporary file an atomic write of it makes beside it (order.txt.sb-…)
+                    let ignore = skipped.contains { path == $0 || path.hasPrefix($0 + ".") }
+                    return (path == watched || path.hasPrefix(watched + "/")) && !ignore
+                }, yield: { continuation.yield() })
             guard let stream = Stream(root: real, filter: filter) else {
                 continuation.finish()
                 return
@@ -27,25 +29,46 @@ enum FolderWatch {
         }
     }
 
+    /// Changes that can bring or take away a game in the games folders (Library.watchGames): a game's folder, or a
+    /// file or folder right inside it, which is as deep as GameScanner looks. Not what builds and plays write in a
+    /// build folder (a save every few seconds), nor hidden files such as Finder's .DS_Store.
+    static func gameChanges(roots: [URL]) -> AsyncStream<Void> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let streams = roots.compactMap { root -> Stream? in
+                let real = realPath(root.standardizedFileURL.path)
+                let filter = Filter(accept: { isGameChange($0, root: real) }, yield: { continuation.yield() })
+                return Stream(root: real, filter: filter)
+            }
+            if streams.isEmpty { continuation.finish() }
+            continuation.onTermination = { _ in streams.forEach { $0.stop() } }
+        }
+    }
+
+    /// A path under a games folder (its real path) that can change which games it has.
+    static func isGameChange(_ path: String, root: String) -> Bool {
+        guard path.hasPrefix(root + "/") else { return false }
+        let parts = path.dropFirst(root.count + 1).split(separator: "/")
+        return !parts.isEmpty && parts.count <= 2 && !parts.contains { $0.hasPrefix(".") || $0.hasSuffix("_build") }
+    }
+
+    private static func realPath(_ path: String) -> String {
+        realpath(path, nil).map { pointer in
+            defer { free(pointer) }
+            return String(cString: pointer)
+        } ?? path
+    }
+
     private final class Filter: @unchecked Sendable {
-        let folder: String
-        let ignored: Set<String>
+        let accept: @Sendable (String) -> Bool
         let yield: @Sendable () -> Void
 
-        init(folder: String, ignored: Set<String>, yield: @escaping @Sendable () -> Void) {
-            self.folder = folder
-            self.ignored = ignored
+        init(accept: @escaping @Sendable (String) -> Bool, yield: @escaping @Sendable () -> Void) {
+            self.accept = accept
             self.yield = yield
         }
 
         func take(_ paths: [String]) {
-            let inside = paths.contains { path in
-                let path = path.hasSuffix("/") ? String(path.dropLast()) : path
-                // an ignored file, and the temporary file an atomic write of it makes beside it (order.txt.sb-…)
-                let ignore = ignored.contains { path == $0 || path.hasPrefix($0 + ".") }
-                return (path == folder || path.hasPrefix(folder + "/")) && !ignore
-            }
-            if inside { yield() }
+            if paths.contains(where: { accept($0.hasSuffix("/") ? String($0.dropLast()) : $0) }) { yield() }
         }
     }
 
