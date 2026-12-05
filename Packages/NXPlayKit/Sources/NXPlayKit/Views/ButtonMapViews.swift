@@ -13,7 +13,7 @@ struct GlobalButtonMapSection: View {
             Text("Buttons")
         } footer: {
             Text(
-                "Which Switch button each of a controller\u{2019}s buttons presses. A controller without Nintendo\u{2019}s labels, such as an Xbox or PlayStation one, goes by place, as on a Switch: its bottom button is B. Swap A/B and X/Y makes it go by its labels instead, so the bottom button is A; on a Nintendo controller it swaps them. Every controller gets the map, the keyboard doesn\u{2019}t. A game can have its own (Game Settings \u{203A} Controls). It needs a game built with nxnative from 2026-12-04 on (nxnative\u{2019}s DM_PAD_MAP)."
+                "A controller without Nintendo\u{2019}s labels, such as an Xbox or PlayStation one, goes by place, as on a Switch: its bottom button is B. Swap A/B and X/Y makes it go by its labels; on a Nintendo controller it swaps them. The keyboard keeps its keys. A game can have its own in Game Settings \u{203A} Controls. Games built with nxnative from 2026-12-04 on."
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -25,6 +25,8 @@ struct GlobalButtonMapSection: View {
 struct GameButtonMapSection: View {
     let game: Game
     @Environment(Library.self) private var library
+    /// false when the game's build is from before remapping, which a footer's date alone left to the player to work out.
+    @State private var hostTakesMap: Bool?
 
     var body: some View {
         Section {
@@ -33,9 +35,22 @@ struct GameButtonMapSection: View {
                     get: { library.ownButtonMap(for: game) }, set: { library.setOwnButtonMap($0, for: game) }),
                 follows: library.buttonMap)
         } footer: {
-            Text("Which Switch button each of a controller\u{2019}s buttons presses. It needs a build with nxnative from 2026-12-04 on.")
+            if hostTakesMap == false {
+                Label(
+                    "This game\u{2019}s build is from before button remapping: rebuild it (Game \u{203A} Rebuild) to use these.",
+                    systemImage: "exclamationmark.triangle"
+                )
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            } else {
+                Text("Which Switch button each of a controller\u{2019}s buttons presses.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .task(id: game.id) {
+            let game = game
+            hostTakesMap = await Task.detached { Library.hostTakesButtonMap(game) }.value
         }
     }
 }

@@ -34,4 +34,17 @@ extension GameSettingsTests {
         library.buttonMap = ButtonMap()
         #expect(library.buttonMap(for: game).isDefault)
     }
+
+    @Test func aBuildRemapsButtonsWhenItsHostNamesTheMap() throws {
+        let (_, game, _) = try library()
+        let host = try #require(game.buildFolder).appending(path: "tools/dmhost")
+        try Data("\u{7F}ELF...DM_PAD_PRESS_TO_JOIN...".utf8).write(to: host)
+        #expect(Library.hostTakesButtonMap(game) == false)
+
+        try Data("...DM_KEYMAP\u{0}DM_PAD_MAP\u{0}...".utf8).write(to: host)
+        #expect(Library.hostTakesButtonMap(game) == true)
+
+        try FileManager.default.removeItem(at: host)
+        #expect(Library.hostTakesButtonMap(game) == nil)
+    }
 }

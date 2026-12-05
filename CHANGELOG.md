@@ -7,6 +7,9 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 ### Changed
 
 - **New games show by themselves:** NX Play watches the games folders, so a game copied in while it stays in front shows with its copy's progress, without a refresh. The toolbar's Refresh button is gone; View › Refresh (⌘R) stays for a file server, where another Mac's changes aren't reported.
+- **Input Monitoring asked for in Settings:** choosing Each keyboard joins as a player in Settings › Games › Controllers asks for it at once and shows whether it's allowed, instead of the first play asking and the keyboards staying one player until the game started again.
+- **Shorter Controllers and Buttons text:** each Players choice and switch explains itself under its own row, instead of one long footer.
+- **Buttons on an older build:** Game Settings › Controls says when the game's build is from before button remapping and needs a rebuild, instead of the map doing nothing.
 - **Advanced settings always show:** in Game Settings and Settings › Games they're under an Advanced heading at the end of each tab, instead of behind a disclosure.
 
 ## 2.16.0 — 2026-12-04
