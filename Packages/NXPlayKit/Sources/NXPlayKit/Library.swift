@@ -789,6 +789,10 @@ public final class Library {
     public private(set) var searchRequests = 0
 
     public func findGames() { searchRequests += 1 }
+    /// The search field let go (Esc, Return): the grid takes the keys back, or nothing would and they'd beep.
+    private(set) var gridFocusRequests = 0
+
+    func focusGrid() { gridFocusRequests += 1 }
 
     // MARK: - Navigation (controller, Console Mode keys)
 

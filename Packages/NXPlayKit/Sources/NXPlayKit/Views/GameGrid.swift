@@ -7,13 +7,14 @@ struct GameGrid: View {
     /// A card pads its content by `cardInset` for its selection highlight: the grid sits that much further out, so the
     /// artwork lines up with the section title (the highlight reaches into the margin, as in Photos), and the cards'
     /// spacing is what's left of the gap between two artworks.
-    static let margin = 20.0
-    static let cardInset = 10.0
-    static let artworkGap = 24.0
+    nonisolated static let margin = 20.0
+    nonisolated static let cardInset = 10.0
+    nonisolated static let artworkGap = 24.0
+    nonisolated static let cardWidth = 180.0
 
     private let columns = [
         GridItem(
-            .adaptive(minimum: 180, maximum: 220), spacing: artworkGap - 2 * cardInset,
+            .adaptive(minimum: cardWidth, maximum: 220), spacing: artworkGap - 2 * cardInset,
             alignment: .top)
     ]
 
@@ -50,6 +51,7 @@ struct GameGrid: View {
                 }
             }
             .scrollPosition($position)
+            .modifier(GridKeys(sections: [extracted.map(\.id), remaining.map(\.id)]))
             .background(.background)
             // ahead of scrolling, so no card shows up before its icon
             .task(id: icons) {

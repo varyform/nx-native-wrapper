@@ -24,6 +24,7 @@ public struct RootView: View {
             )
             .searchFocused($searchFocused)
             .onChange(of: library.searchRequests) { searchFocused = true }
+            .onChange(of: searchFocused) { if !searchFocused { library.focusGrid() } }
             .toolbar(library.consoleMode ? .hidden : .visible, for: .windowToolbar)
             .background(
                 // screenshots show Console Mode in the window, at the README's size, not across a whole screen
