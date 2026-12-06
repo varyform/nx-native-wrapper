@@ -7,6 +7,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 ### Changed
 
 - **Next Filter and Previous Filter** (View › Show) are ⌘] and ⌘[ now, in one hand's reach, instead of ⌃Tab and ⌃⇧Tab.
+- **Console Mode** shows only the games the main window's filter and genre show.
 
 ## 2.18.0 — 2026-12-06
 

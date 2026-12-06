@@ -13,7 +13,7 @@ struct ConsoleView: View {
     static let tile = 240.0
 
     var body: some View {
-        let games = library.navigableGames  // the extracted ones
+        let games = library.navigableGames  // the extracted ones the window's filter shows
         let selected = games.first { $0.id == library.selection } ?? games.first
         let details = library.showsDetails && selected != nil
         let update: (version: String, notes: Changelog)? =
@@ -45,7 +45,11 @@ struct ConsoleView: View {
                         }
                         .animation(.easeOut(duration: 0.2), value: selected?.id)
                     if games.isEmpty {
-                        Text("No games ready to play yet").font(.largeTitle.bold())
+                        Text(
+                            library.filter == .all && library.genre == nil
+                                ? "No games ready to play yet" : "No games this filter shows are ready to play"
+                        )
+                        .font(.largeTitle.bold())
                             .foregroundStyle(.white.opacity(0.7))
                             .frame(height: Carousel.height)
                     } else {

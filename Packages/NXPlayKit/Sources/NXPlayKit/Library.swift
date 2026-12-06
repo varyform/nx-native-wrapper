@@ -799,7 +799,11 @@ public final class Library {
             let shown = shownGames
             return shown.filter(\.isExtracted) + shown.filter { !$0.isExtracted }
         }
-        return Self.consoleOrder(games)
+        // the window's filter and genre carry over; not its search, which Console Mode has no field to show or clear
+        return Self.consoleOrder(
+            Self.filtered(
+                games, search: "", filter: filter, genre: genre, genres: genres(of:),
+                needsAttention: needsAttention))
     }
 
     /// Console Mode's games: the extracted ones, the last played first, the never played after them by name.

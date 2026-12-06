@@ -112,6 +112,14 @@ import Testing
         #expect(library.shownGames.map(\.folder.lastPathComponent) == ["B Built", "D Built"])
         library.search = "nothing"
         #expect(library.shownGames.isEmpty)
+
+        // the window's filter does narrow Console Mode, as it shows what the window shows
+        library.search = ""
+        library.consoleMode = true
+        library.filter = .kept
+        #expect(library.navigableGames.isEmpty)
+        library.filter = .all
+        #expect(library.navigableGames.map(\.folder.lastPathComponent) == ["B Built", "D Built"])
     }
 
     @Test func consoleModeStartsAtTheGamePlayedLast() throws {
