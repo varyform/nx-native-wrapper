@@ -1232,7 +1232,9 @@ sign_ipa() {
     [[ "$bundle" == "${pattern%'*'}"* ]] || bundle="${pattern%'*'}$bundle"
     /usr/libexec/PlistBuddy -c "Set :application-identifier $team.$bundle" "$entitlements"
   else
+    # the profile signs this one app ID alone: every game signed with it is the same app to the device (issue #44)
     bundle="$pattern"
+    warn "nxplay: the profile is for $bundle alone: on a device this game replaces any other signed with it; a profile of its own, or a wildcard one, keeps games apart"
   fi
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle" "$signed_app/Info.plist"
   cp "$sign_profile" "$signed_app/embedded.mobileprovision"

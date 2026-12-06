@@ -76,6 +76,30 @@ import Testing
         #expect(!next.withGameFiles && next.signing == .certificate && next.p12Path == "/nowhere/me.p12")
     }
 
+    /// A profile for one app ID signs every game as that app (issue #44): each game keeps the profile chosen for it,
+    /// and a game never signed yet starts from the last one.
+    @Test func eachGameKeepsItsOwnProfile() throws {
+        let suite = testDefaultsName()
+        suites.append(suite)
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let zelda = NXNativeRepoTests.game(in: URL(filePath: "/g/Zelda"), titleID: "01007EF00011E000")
+        let mario = NXNativeRepoTests.game(in: URL(filePath: "/g/Mario"), titleID: "0100000000010000")
+        let kirby = NXNativeRepoTests.game(in: URL(filePath: "/g/Kirby"), titleID: "01004D300C5AE000")
+        for (game, profile) in [(zelda, "/p/zelda.mobileprovision"), (mario, "/p/mario.mobileprovision")] {
+            let packing = Packing(game: game, toDevice: false, defaults: defaults)
+            packing.signing = .certificate
+            packing.profilePath = profile
+            packing.save()
+        }
+        #expect(Packing(game: zelda, toDevice: false, defaults: defaults).profilePath == "/p/zelda.mobileprovision")
+        #expect(Packing(game: mario, toDevice: false, defaults: defaults).profilePath == "/p/mario.mobileprovision")
+        #expect(Packing(game: kirby, toDevice: false, defaults: defaults).profilePath == "/p/mario.mobileprovision")
+
+        #expect(try #require(ProvisioningProfile.parse(plist: Self.profile(appID: "ABCDE12345.*"))).isWildcard)
+        #expect(try #require(ProvisioningProfile.parse(plist: Self.profile(appID: "ABCDE12345.com.example.*"))).isWildcard)
+        #expect(try !#require(ProvisioningProfile.parse(plist: Self.profile(appID: "ABCDE12345.com.example.game"))).isWildcard)
+    }
+
     static func profile(appID: String, devices: [String]? = ["00008160-000925ee04c1400a"], expired: Bool = false)
         -> Data
     {

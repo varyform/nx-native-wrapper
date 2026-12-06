@@ -10,6 +10,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ### Changed
 
+- **Signing with a certificate:** a provisioning profile for one app ID signs every game as that app, so installing one replaced the last ([#44](https://github.com/varyform/nx-native-wrapper/issues/44)). The Install & IPA window now says so under such a profile and remembers each game's own profile; a wildcard profile keeps every game apart, as before.
 - **Pause when the game window loses focus** (a game setting of nxnative from 2026-12-05 on) is greyed out, saying why, while Controllers work while another app is in front is on: the game keeps running in the background then, and the pause did nothing.
 
 ## 2.17.0 — 2026-12-05

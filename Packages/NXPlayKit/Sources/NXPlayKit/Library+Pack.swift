@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 /// The Install & IPA window's choices for a game. The last ones are kept, so the next game starts from them; the
-/// certificate's password is kept in the keychain.
+/// certificate's password is kept in the keychain. The provisioning profile is kept for each game too: a profile for
+/// one app ID signs only that app, so a player with one such profile per game picks each game's once.
 @MainActor @Observable
 public final class Packing {
     enum Keys {
@@ -41,7 +42,8 @@ public final class Packing {
         withGameFiles = defaults.object(forKey: Keys.withGameFiles) as? Bool ?? true
         signing = defaults.string(forKey: Keys.signing).flatMap(PackRequest.Signing.init(rawValue:)) ?? .xcodeTeam
         p12Path = defaults.string(forKey: Keys.p12) ?? ""
-        profilePath = defaults.string(forKey: Keys.profile) ?? ""
+        profilePath =
+            defaults.string(forKey: Self.profileKey(of: game)) ?? defaults.string(forKey: Keys.profile) ?? ""
         password = SigningCertificate.password(for: defaults.string(forKey: Keys.p12) ?? "") ?? ""
         profile = Self.readProfile(profilePath)
         checkCertificate()
@@ -70,6 +72,9 @@ public final class Packing {
         devices.first { $0.id == deviceID } ?? devices.first
     }
 
+    /// The game's own profile, by title ID: a game's folder can move.
+    static func profileKey(of game: Game) -> String { Keys.profile + "." + (game.titleID ?? game.folder.path) }
+
     /// Why Start can't run yet, said under its button.
     public func missing(devices: [Device]) -> String? {
         if toDevice, device(in: devices) == nil { return "No device: connect one, or pair it in Xcode." }
@@ -97,6 +102,7 @@ public final class Packing {
         defaults.set(signing.rawValue, forKey: Keys.signing)
         defaults.set(p12Path, forKey: Keys.p12)
         defaults.set(profilePath, forKey: Keys.profile)
+        if effectiveSigning == .certificate { defaults.set(profilePath, forKey: Self.profileKey(of: game)) }
         if effectiveSigning == .certificate, !p12Path.isEmpty {
             SigningCertificate.setPassword(password, for: p12Path)
         }

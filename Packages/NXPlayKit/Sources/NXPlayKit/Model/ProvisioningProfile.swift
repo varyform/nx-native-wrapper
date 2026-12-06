@@ -40,6 +40,11 @@ public struct ProvisioningProfile: Equatable, Sendable {
 
     public var isExpired: Bool { expires < .now }
 
+    /// Whether it signs any app ID under its pattern (`*`, `com.example.*`), each game under its own; one for a single
+    /// app ID signs every game as that app, and a device keeps one app per ID, so each install replaces the last
+    /// (issue #44).
+    public var isWildcard: Bool { appID.hasSuffix("*") }
+
     /// Whether the device may run what it signs: one of its devices, or any with an enterprise profile. devicectl's
     /// UDIDs and the profile's differ in letter case at times.
     public func allows(_ device: Device) -> Bool {
