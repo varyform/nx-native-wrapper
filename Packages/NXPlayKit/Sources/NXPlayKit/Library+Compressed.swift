@@ -13,7 +13,8 @@ public struct UnpackedSweep: Identifiable, Sendable {
 /// whole, it takes the compressed file's place in the game folder and the compressed one goes to the Trash.
 extension Library {
     /// After a successful job: the game's files, if it's built and nothing else is running for it. Renames on one
-    /// volume, so done at once, before the next queued build can start on the game.
+    /// volume, so done at once, before the next queued build can start on the game; a copy from a build folder on
+    /// another drive runs in the background, the game busy meanwhile.
     func keepUnpacked(of id: Game.ID) {
         guard let game = games.first(where: { $0.id == id }) else { return }
         let failures = swapUnpacked(of: [game])
@@ -44,12 +45,18 @@ extension Library {
             .filter { !$0.pairs.isEmpty }
     }
 
-    /// The swaps, one file at a time: a failed one leaves that file as it was and the rest go on.
+    /// The swaps, one file at a time: a failed one leaves that file as it was and the rest go on. Those across drives
+    /// go on in the background and report their own failures.
     private func swapUnpacked(of games: [Game]) -> [String] {
         var failures: [String] = []
         var swapped = false
-        for (_, pairs) in candidates(games) {
+        var copies: [(Game.ID, CompressedPackages.Pair)] = []
+        for (game, pairs) in candidates(games) {
             for pair in pairs {
+                if CompressedPackages.isAcrossVolumes(pair) {
+                    copies.append((game.id, pair))
+                    continue
+                }
                 do {
                     try CompressedPackages.swap(pair)
                     swapped = true
@@ -59,7 +66,30 @@ extension Library {
             }
         }
         if swapped { refresh() }
+        if !copies.isEmpty { copyUnpacked(copies) }
         return failures
+    }
+
+    private func copyUnpacked(_ copies: [(Game.ID, CompressedPackages.Pair)]) {
+        let ids = Set(copies.map(\.0))
+        unpacking.formUnion(ids)
+        let pairs = copies.map(\.1)
+        Task {
+            let failures = await Task.detached(priority: .utility) {
+                pairs.compactMap { pair -> String? in
+                    do {
+                        try CompressedPackages.swap(pair)
+                        return nil
+                    } catch {
+                        return "\(pair.compressed.lastPathComponent): \(error.localizedDescription)"
+                    }
+                }
+            }.value
+            unpacking.subtract(ids)
+            refresh()
+            if !failures.isEmpty { problem = failureText(failures) }
+            startNextExtraction()
+        }
     }
 
     private func failureText(_ failures: [String]) -> String {

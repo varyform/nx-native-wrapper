@@ -261,6 +261,7 @@ extension CleanupKind {
         case .installCopies: .indigo
         case .macApps: .purple
         case .metalState: .pink
+        case .leftovers: .gray
         }
     }
 }

@@ -41,3 +41,23 @@ struct GamesWatchTests {
             } == true)
     }
 }
+
+/// In a build folder: builds, Mac apps and IPAs coming and going, and a build's naming files; not what a build or a
+/// play writes inside it.
+extension GamesWatchTests {
+    @Test func seesWhatComesAndGoesInABuildFolder() {
+        let root = "/Volumes/Fast/Builds"
+        for path in [
+            "01007EF00011E000_build", "Zelda.app", "Zelda.ipa", "01007EF00011E000_build/nxplay-game",
+            "01007EF00011E000_build/nxplay-ipa",
+        ] {
+            #expect(FolderWatch.isBuildRootChange("\(root)/\(path)", root: root), "\(path)")
+        }
+        for path in [
+            "01007EF00011E000_build/run/save/progress.bin", "01007EF00011E000_build/start_mac.sh",
+            "Zelda.app/Contents/Info.plist", ".DS_Store", ".01007EF00011E000_build.before-rebuild",
+        ] {
+            #expect(!FolderWatch.isBuildRootChange("\(root)/\(path)", root: root), "\(path)")
+        }
+    }
+}

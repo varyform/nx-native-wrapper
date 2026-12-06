@@ -47,16 +47,47 @@ public enum CompressedPackages {
             }
     }
 
+    /// Whether the unpacked file is on another drive than the game folder (a build in the build folder, BuildRoot):
+    /// then it's a copy of gigabytes, not a rename.
+    static func isAcrossVolumes(_ pair: Pair) -> Bool {
+        func volume(_ url: URL) -> String? {
+            (try? url.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier).map { "\($0)" }
+        }
+        return volume(pair.unpacked.deletingLastPathComponent()) != volume(pair.compressed.deletingLastPathComponent())
+    }
+
     /// The unpacked file into the game folder, then the compressed one away (`remove`: to the Trash) and the
-    /// record with it. Moved back when the compressed one can't go: nxnative would find the game twice.
-    static func swap(_ pair: Pair, remove: (URL) throws -> Void = trash) throws {
+    /// record with it. Moved back when the compressed one can't go: nxnative would find the game twice. From another
+    /// drive it's copied under a hidden name first, so a copy that stops leaves no half file a build would take for
+    /// the game, and the unpacked file goes only once the compressed one has.
+    static func swap(_ pair: Pair, across: Bool? = nil, remove: (URL) throws -> Void = trash) throws {
         let files = FileManager.default
-        try files.moveItem(at: pair.unpacked, to: pair.destination)
-        do {
-            try remove(pair.compressed)
-        } catch {
-            try? files.moveItem(at: pair.destination, to: pair.unpacked)
-            throw error
+        if across ?? isAcrossVolumes(pair) {
+            let part = pair.compressed.deletingLastPathComponent().appending(
+                path: "." + pair.unpacked.lastPathComponent + ".moving")
+            try? files.removeItem(at: part)
+            do {
+                try files.copyItem(at: pair.unpacked, to: part)
+                try files.moveItem(at: part, to: pair.destination)
+            } catch {
+                try? files.removeItem(at: part)
+                throw error
+            }
+            do {
+                try remove(pair.compressed)
+            } catch {
+                try? files.removeItem(at: pair.destination)
+                throw error
+            }
+            try? files.removeItem(at: pair.unpacked)
+        } else {
+            try files.moveItem(at: pair.unpacked, to: pair.destination)
+            do {
+                try remove(pair.compressed)
+            } catch {
+                try? files.moveItem(at: pair.destination, to: pair.unpacked)
+                throw error
+            }
         }
         try? files.removeItem(at: pair.record)
     }

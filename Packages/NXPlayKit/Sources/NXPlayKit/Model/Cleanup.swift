@@ -27,6 +27,8 @@ public enum CleanupKind: String, CaseIterable, Identifiable, Sendable {
     /// Metal's compiler state that games' pipeline capture leaves in the user cache folder (MetalLeftovers): not one
     /// game's, listed apart.
     case metalState
+    /// In a build folder (BuildRoot), what no game has any more: a survey, or the part a stopped move left.
+    case leftovers
 
     public var id: String { rawValue }
 }
@@ -47,6 +49,7 @@ public struct CleanupFile: Identifiable, Hashable, Sendable {
         case macApp
         /// `com.apple.gpuarchiver`, standing for its finished `gpuarchiver-*` folders.
         case metalState
+        case leftover
 
         /// In the build folder and listed on their own: removing the build removes them too.
         var goesWithBuild: Bool { self == .shaderCache || self == .obsolete }
@@ -74,6 +77,7 @@ public struct CleanupFile: Identifiable, Hashable, Sendable {
         case .installCopies: .installCopies
         case .macApp: .macApps
         case .metalState: .metalState
+        case .leftover: .leftovers
         }
     }
 }
@@ -99,7 +103,7 @@ public final class Cleanup {
     public static let phrase = "yes, I'm sure"
 
     public private(set) var groups: [CleanupGroup] = []
-    /// What belongs to no game: Metal's leftovers.
+    /// What belongs to no game: Metal's leftovers, and what no game has in the build folders.
     public private(set) var extras: [CleanupFile] = []
     public var selection: Set<URL> = []
     public var confirmation = ""
@@ -129,7 +133,7 @@ public final class Cleanup {
 
     /// Files and sizes again from disk; the selection keeps only what can still be removed. Everything is listed
     /// at once; the builds and Xcode builds are measured after, one at a time, a size already known shown meanwhile.
-    public func scan(games: [Game], busy: Set<Game.ID>) async {
+    public func scan(games: [Game], busy: Set<Game.ID>, buildRoots: [URL] = []) async {
         scans += 1
         let scan = scans
         let previous = phase
@@ -143,7 +147,8 @@ public final class Cleanup {
             (
                 CleanupScanner.groups(games: games, busy: busy, measuring: false, installCopies: folder),
                 folder.map { DeviceInstallCopies.apps(in: $0) == nil } ?? false,
-                MetalLeftovers.file(in: metal, gameRunning: !busy.isEmpty).map { [$0] } ?? []
+                (MetalLeftovers.file(in: metal, gameRunning: !busy.isEmpty).map { [$0] } ?? [])
+                    + CleanupScanner.orphans(in: buildRoots, games: games, busy: !busy.isEmpty)
             )
         }.value
         guard scan == scans else { return }  // a newer scan started meanwhile

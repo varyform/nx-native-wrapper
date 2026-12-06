@@ -84,6 +84,7 @@ public enum GameScanner {
             .flatMap { isDirectory($0) ? $0 : nil },
             // nxnative's app: <game name>.app with its Mac host inside (not any app that happens to be there)
             macAppURL: newest(apps),
+            awayFiles: linked + elsewhere.files(of: linked),
             hasPackages: hasPackages,
             canBuildFromBuild: build?.extractsGame == true
                 && !children(of: folder.appending(path: "aoc", directoryHint: .isDirectory)).contains {

@@ -219,7 +219,7 @@ public struct CleanupView: View {
 
     private func rescan() async {
         let busy = Set(library.games.filter(library.isBusy).map(\.id))
-        await cleanup.scan(games: library.games, busy: busy)
+        await cleanup.scan(games: library.games, busy: busy, buildRoots: library.scannedBuildRoots)
     }
 
     private func delete() {
@@ -249,6 +249,7 @@ extension CleanupKind {
         case .installCopies: "Device install copies"
         case .macApps: "Mac apps"
         case .metalState: "Metal's leftovers"
+        case .leftovers: "Left in the build folder"
         }
     }
 
@@ -269,6 +270,8 @@ extension CleanupKind {
             "Make Mac App makes them again. Their own saves, in ~/Library/Application Support/nxnative, stay."
         case .metalState:
             "Compiler state Metal keeps for each game run's pipeline capture and never removes. Nothing reads it again; only folders untouched for a day go."
+        case .leftovers:
+            "Surveys of games no longer there, and what a stopped move left. Nothing reads them again."
         }
     }
 }

@@ -91,4 +91,23 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: pair.destination.path))
         #expect(CompressedPackages.pairs(of: game).count == 1)
     }
+
+    /// From a build folder on another drive (BuildRoot): copied, then the original goes; a refused Trash removes the
+    /// copy and leaves both where they were.
+    @Test func acrossDrivesTheCopyComesFirst() throws {
+        let (game, root) = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let pair = try #require(CompressedPackages.pairs(of: game).first)
+        struct Refused: Error {}
+        #expect(throws: Refused.self) { try CompressedPackages.swap(pair, across: true) { _ in throw Refused() } }
+        #expect(FileManager.default.fileExists(atPath: pair.unpacked.path))
+        #expect(FileManager.default.fileExists(atPath: pair.compressed.path))
+        #expect(!FileManager.default.fileExists(atPath: pair.destination.path))
+
+        try CompressedPackages.swap(pair, across: true) { try FileManager.default.removeItem(at: $0) }
+        let names = try FileManager.default.contentsOfDirectory(atPath: root.path).sorted()
+        #expect(names == ["0100DC0012E48000_build", "Game [0100DC0012E48000][v0].nsp"])
+        #expect(!FileManager.default.fileExists(atPath: pair.unpacked.path))
+        #expect(!CompressedPackages.isAcrossVolumes(pair))
+    }
 }

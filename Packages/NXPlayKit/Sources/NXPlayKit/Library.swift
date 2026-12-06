@@ -322,6 +322,9 @@ public final class Library {
     public let macLink: MacLink
     /// This Mac's games another Mac builds now, from a games folder both have (Library+MacClient.swift).
     public internal(set) var sharedJobs: [Game.ID: Job] = [:]
+    /// Games whose unpacked copy is being copied into their folder from a build folder on another drive
+    /// (Library+Compressed): busy until it's there.
+    var unpacking: Set<Game.ID> = []
     /// The games folders' ids (SharedFolders), read once.
     @ObservationIgnored var sharedFolderIDs: [URL: String] = [:]
 
@@ -739,7 +742,7 @@ public final class Library {
     }
 
     public func isBusy(_ game: Game) -> Bool {
-        jobs[game.id]?.status.isActive == true || isBuildingElsewhere(game)
+        jobs[game.id]?.status.isActive == true || isBuildingElsewhere(game) || unpacking.contains(game.id)
     }
 
     // MARK: - Jobs

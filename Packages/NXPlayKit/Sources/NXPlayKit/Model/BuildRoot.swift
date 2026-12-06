@@ -58,6 +58,19 @@ struct BuildRoot: Sendable {
         return FileManager.default.fileExists(atPath: ipa.path) ? ipa : nil
     }
 
+    /// What the game has here besides its builds: their Mac apps with the record nxnative keeps beside each, the IPAs
+    /// their nxplay-ipa names, and nxnative's surveys of their title IDs (with --build-root it puts them here too).
+    func files(of builds: [URL]) -> [URL] {
+        let apps = apps(of: builds).flatMap { [$0, CleanupScanner.appKey($0)] }
+        let surveys = builds.map {
+            $0.deletingLastPathComponent().appending(
+                path: String($0.lastPathComponent.dropLast("_build".count)) + "_survey", directoryHint: .isDirectory)
+        }
+        return (apps + builds.compactMap(Self.ipa(of:)) + surveys).filter {
+            FileManager.default.fileExists(atPath: $0.path)
+        }
+    }
+
     static func titleID(ofApp app: URL) -> String? {
         (NSDictionary(contentsOf: app.appending(path: "Contents/Info.plist"))?["DMTitleID"] as? String)?.uppercased()
     }

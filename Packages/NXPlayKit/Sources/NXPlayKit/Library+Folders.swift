@@ -64,7 +64,7 @@ extension Library {
     /// A network share only tells of this Mac's own changes, so View › Refresh stays for another Mac's.
     public func watchGames() async {
         guard !isScreenshot else { return }  // its games are sample data
-        for await _ in FolderWatch.gameChanges(roots: roots) {
+        for await _ in FolderWatch.gameChanges(roots: roots, buildRoots: scannedBuildRoots) {
             refreshInBackground()
             try? await Task.sleep(for: .seconds(2))
         }

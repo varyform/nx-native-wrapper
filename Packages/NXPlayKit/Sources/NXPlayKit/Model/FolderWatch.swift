@@ -32,11 +32,17 @@ enum FolderWatch {
     /// Changes that can bring or take away a game in the games folders (Library.watchGames): a game's folder, or a
     /// file or folder right inside it, which is as deep as GameScanner looks. Not what builds and plays write in a
     /// build folder (a save every few seconds), nor hidden files such as Finder's .DS_Store.
-    static func gameChanges(roots: [URL]) -> AsyncStream<Void> {
+    /// And in build folders (Library.scannedBuildRoots), what's right inside them: a build, Mac app or IPA come or
+    /// gone, and a build's file naming its game or IPA.
+    static func gameChanges(roots: [URL], buildRoots: [URL] = []) -> AsyncStream<Void> {
         AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
-            let streams = roots.compactMap { root -> Stream? in
+            let games = roots.map { ($0, false) }
+            let builds = buildRoots.map { ($0, true) }
+            let streams = (games + builds).compactMap { root, holdsBuilds -> Stream? in
                 let real = realPath(root.standardizedFileURL.path)
-                let filter = Filter(accept: { isGameChange($0, root: real) }, yield: { continuation.yield() })
+                let filter = Filter(
+                    accept: { holdsBuilds ? isBuildRootChange($0, root: real) : isGameChange($0, root: real) },
+                    yield: { continuation.yield() })
                 return Stream(root: real, filter: filter)
             }
             if streams.isEmpty { continuation.finish() }
@@ -49,6 +55,16 @@ enum FolderWatch {
         guard path.hasPrefix(root + "/") else { return false }
         let parts = path.dropFirst(root.count + 1).split(separator: "/")
         return !parts.isEmpty && parts.count <= 2 && !parts.contains { $0.hasPrefix(".") || $0.hasSuffix("_build") }
+    }
+
+    /// A path under a build folder (its real path) that can change what a game has there.
+    static func isBuildRootChange(_ path: String, root: String) -> Bool {
+        guard path.hasPrefix(root + "/") else { return false }
+        let parts = path.dropFirst(root.count + 1).split(separator: "/")
+        if parts.contains(where: { $0.hasPrefix(".") }) { return false }
+        return parts.count == 1
+            || (parts.count == 2 && parts[0].hasSuffix("_build")
+                && [BuildRoot.gameLink, BuildRoot.ipaLink].contains(String(parts[1])))
     }
 
     private static func realPath(_ path: String) -> String {

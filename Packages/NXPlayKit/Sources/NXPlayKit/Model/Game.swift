@@ -20,7 +20,8 @@ public struct Game: Identifiable, Hashable, Sendable {
     public let languages: [String]
     public let iconURL: URL?
     public let buildFolder: URL?
-    /// The IPA build_ipa_from_nsp.py left in the game folder (the newest, when there are several).
+    /// The IPA build_ipa_from_nsp.py left in the game folder, or beside its build in the build folder (the newest,
+    /// when there are several).
     public let ipaURL: URL?
     /// The game files of an IPA built without them (Build IPA › Without the Game Files): nxnative's RomFS image in
     /// the build folder, which goes into the app's folder on the device. Nil when the IPA carries them.
@@ -31,8 +32,12 @@ public struct Game: Identifiable, Hashable, Sendable {
     /// Stored, not looked up when asked: a card redraws only when its Game changes, so a value read from disk
     /// on the fly kept showing a removed build.
     public let xcodeBuildFolder: URL?
-    /// The standalone Mac app Make Mac App packed into the game folder (nxnative's --platform mac-app).
+    /// The standalone Mac app Make Mac App packed into the game folder, or beside its build in the build folder
+    /// (nxnative's --platform mac-app).
     public var macAppURL: URL? = nil
+    /// All the game has in build folders (BuildRoot): every build naming it, their Mac apps with the records beside
+    /// them, their IPAs and surveys. What Remove Game and Free Up Space take there, as they take the game folder's.
+    public var awayFiles: [URL] = []
     /// The game files are there to build from: NSPs, NSZs, XCIs, XCZs or a NUP, or a dump.
     public let hasPackages: Bool
     /// The build holds the whole game it extracted (`extract/v*` with its code and RomFS image), which nxnative builds

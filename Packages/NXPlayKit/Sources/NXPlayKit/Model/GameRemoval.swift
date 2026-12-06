@@ -47,10 +47,8 @@ public struct GameRemoval: Sendable {
             let stem = name.split(separator: "_").first.map(String.init)?.uppercased()
             return stem == titleID && (name.hasSuffix("_build") || name.hasSuffix("_survey"))
         }
-        // the game's own in the build folder: its build, and the Mac app and IPA beside it
-        let away = [game.buildFolder, game.macAppURL, game.ipaURL].compactMap(\.self).filter {
-            !Self.isInside($0, game.folder)
-        }
+        // the game's own in the build folder: its builds, and their Mac apps, IPAs and surveys
+        let away = game.awayFiles
         let builds =
             entries.filter { ours($0) && $0.lastPathComponent.hasSuffix("_build") }
             + away.filter { $0.lastPathComponent.hasSuffix("_build") }

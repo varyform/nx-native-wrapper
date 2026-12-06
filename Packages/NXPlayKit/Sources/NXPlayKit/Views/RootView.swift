@@ -73,7 +73,9 @@ public struct RootView: View {
             } message: {
                 Text(library.problem ?? "")
             }
-            .task(id: library.roots.map(\.path) + ["\(library.volumeChanges)"]) { await library.watchGames() }
+            .task(id: (library.roots + library.scannedBuildRoots).map(\.path) + ["\(library.volumeChanges)"]) {
+                await library.watchGames()
+            }
             .onReceive(
                 NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             ) { _ in

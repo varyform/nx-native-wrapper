@@ -116,6 +116,9 @@ struct FileRow: View {
         case .macApp: "Made of APFS clones of the build: the size is what only the app takes"
         case .installCopies: "Kept by Xcode's device service, on this Mac's disk: the next install copies the whole game"
         case .metalState: "Folders untouched for a day, in the user cache folder; Metal makes new ones as games run"
+        case .leftover:
+            file.url.lastPathComponent.hasSuffix("_survey")
+                ? "nxnative's survey of a game no longer there" : "Left by a move that stopped"
         default: nil
         }
     }

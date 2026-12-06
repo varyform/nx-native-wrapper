@@ -91,8 +91,8 @@ public enum CleanupScanner {
             files.append(big(obsolete, .obsolete))
         }
         files += list(game.folder, ["ipa"], .ipa)
-        // one beside its build in the build folder (BuildRoot)
-        if let ipa = game.ipaURL, !GameRemoval.isInside(ipa, game.folder) {
+        // the ones beside its builds in the build folder (BuildRoot)
+        for ipa in game.awayFiles where ipa.pathExtension.lowercased() == "ipa" {
             files.append(
                 CleanupFile(url: ipa, size: size(of: ipa), role: .ipa, blocked: blocked(.ipa, game, busy: busy)))
         }
@@ -105,8 +105,8 @@ public enum CleanupScanner {
         if let id = game.titleID {
             files += DeviceInstallCopies.apps(of: id, in: installCopies).map { big($0, .installCopies) }
         }
-        let away = game.macAppURL.flatMap { GameRemoval.isInside($0, game.folder) ? nil : $0 }
-        files += (macApps(in: game.folder) + (away.map { [$0] } ?? [])).map { big($0, .macApp) }
+        let away = game.awayFiles.filter { $0.pathExtension == "app" }
+        files += (macApps(in: game.folder) + away).map { big($0, .macApp) }
         return files
     }
 
@@ -183,8 +183,9 @@ public enum CleanupScanner {
     /// shaders compiled while playing (`glslc_play/`), which nothing can make again, when it was last played (Console
     /// Mode's order), and what Free Up Space lists on its own: the NSPs converted from NSZ (`nsp/`) and the Xcode build.
     static func buildContents(_ build: URL) -> [URL] {
-        // the cheats (nxnative's cheat files and the player's toggles) stay with the saves
-        let kept = GameScanner.playerData.union(["nsp", "xcode-derived-data"])
+        // the cheats (nxnative's cheat files and the player's toggles) stay with the saves, and in the build folder the
+        // files naming its game and IPA, so the saves still join their game (BuildRoot)
+        let kept = GameScanner.playerData.union(["nsp", "xcode-derived-data", BuildRoot.gameLink, BuildRoot.ipaLink])
         let run = build.appending(path: "run", directoryHint: .isDirectory)
         return GameScanner.children(of: build).filter { !kept.contains($0.lastPathComponent) }
             + GameScanner.children(of: run).filter {
@@ -289,13 +290,15 @@ final class SizeCache: @unchecked Sendable {
     }
 
     /// The folder's own modification time and its first level's (for a build, the parts its size counts). A Mac app's
-    /// own share also changes when its build does (removed, its clones become the app's alone): the game folder's
-    /// build folders count too.
+    /// own share also changes when its build does (removed, its clones become the app's alone): the build folders
+    /// beside it count too, only its own title ID's in a build folder holding every game's (BuildRoot).
     static func stamp(of file: CleanupFile) -> Double? {
+        let id = file.role == .macApp ? BuildRoot.titleID(ofApp: file.url) : nil
         let builds =
             file.role == .macApp
             ? GameScanner.children(of: file.url.deletingLastPathComponent()).filter {
-                $0.lastPathComponent.hasSuffix("_build")
+                let name = $0.lastPathComponent
+                return name.hasSuffix("_build") && (id == nil || name.uppercased() == "\(id!)_BUILD")
             } : []
         let items =
             [file.url] + builds

@@ -271,3 +271,26 @@ extension NXPlayScriptTests {
         #expect(again.contains("already built: \(build.path)/start_mac.sh"))
     }
 }
+
+/// A build that stops before nxnative names its work folder (in the survey) still names its game, so a stopped
+/// first build isn't left in the build folder as no game's.
+extension NXPlayScriptTests {
+    @Test func aStoppedBuildStillNamesItsGame() throws {
+        try write(
+            repo.appending(path: "scripts/build_ipa_from_nsp.py"),
+            """
+            # takes --build-root
+            import os, sys
+            args = sys.argv[2:]
+            b = os.path.join(args[args.index('--build-root') + 1], '0100000000001000_build')
+            os.makedirs(os.path.join(b, 'extract'), exist_ok=True)
+            print('survey: stopped')
+            sys.exit(1)
+            """)
+        try FileManager.default.createDirectory(at: buildRoot, withIntermediateDirectories: true)
+        let (status, _) = try nxplay(["--build-only"], environment: ["NXPLAY_BUILD_ROOT": buildRoot.path])
+        #expect(status != 0)
+        let named = buildRoot.appending(path: "0100000000001000_build/nxplay-game")
+        #expect(try String(contentsOf: named, encoding: .utf8) == game.path + "\n")
+    }
+}

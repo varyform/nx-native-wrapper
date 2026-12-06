@@ -57,7 +57,7 @@ public struct GameSizes: Equatable, Sendable {
                 case .xcodeBuild: .xcodeBuild
                 case .installCopies: .installCopies
                 case .macApp: .macApp
-                case .metalState: nil
+                case .metalState, .leftover: nil
                 }
             // game files are in the game folder, and the NSPs a build converted in its nsp/
             if let kind { add(kind, file.size, kind == .gameFiles ? game.folder : file.url) }
