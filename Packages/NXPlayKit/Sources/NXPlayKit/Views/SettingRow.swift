@@ -13,6 +13,8 @@ struct SettingRow: View {
     let followsLabel: String
     /// The reset button's help: "Reset to global: Docked".
     let resetHelp: String
+    /// Why the setting does nothing where NX Play plays it (Library.overridden): the row is greyed out and says so.
+    var overridden: String? = nil
     let set: (String?) -> Void
     @State private var sliding: Double?
     @State private var editing = false
@@ -21,6 +23,10 @@ struct SettingRow: View {
     private var differs: Bool { own == nil && follows == nil }
 
     var body: some View {
+        controls.disabled(overridden != nil)
+    }
+
+    @ViewBuilder private var controls: some View {
         switch setting.kind {
         case .toggle(let on, let off):
             HStack {
@@ -98,7 +104,7 @@ struct SettingRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(setting.label).foregroundStyle(
                 own == nil ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
-            let note = [setting.note, differs && !isChoice ? followsLabel : ""].filter {
+            let note = [overridden ?? setting.note, differs && !isChoice ? followsLabel : ""].filter {
                 !$0.isEmpty
             }
             if !note.isEmpty {

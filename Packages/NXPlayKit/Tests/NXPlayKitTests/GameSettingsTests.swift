@@ -269,3 +269,21 @@ import Testing
         #expect(SavedChoices.domain(titleID: "010020D01AD24000") == "org.nxnative.010020d01ad24000")
     }
 }
+
+extension GameSettingsTests {
+    /// nxnative's pause out of focus gives way to DM_FOCUS_KEEP, which controllers in the background pass.
+    @Test func pauseOutOfFocusSaysWhenControllersInTheBackgroundOverrideIt() throws {
+        let (library, _, _) = try library()
+        let pause = LauncherSetting(
+            env: "DM_PAUSE_ON_FOCUS_LOSS", kind: .toggle(on: "1", off: "0"), section: "Game",
+            label: "Pause when the game window loses focus", note: "", defaultValue: "0", isBasic: true, needs: nil)
+        let rumble = try #require(library.globalSettings.first { $0.env == "DM_RUMBLE" })
+
+        library.controllersInBackground = false
+        #expect(library.overridden(pause) == nil)
+
+        library.controllersInBackground = true
+        #expect(library.overridden(pause) != nil)
+        #expect(library.overridden(rumble) == nil)
+    }
+}

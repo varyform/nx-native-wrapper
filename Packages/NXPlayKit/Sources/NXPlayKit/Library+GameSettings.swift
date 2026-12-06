@@ -59,6 +59,18 @@ extension Library {
     /// of in the order it connected. Shown with the Players setting it changes, not among the other game settings.
     static let pressToJoin = "DM_PAD_PRESS_TO_JOIN"
 
+    /// nxnative's Pause when the game window loses focus (from 2026-12-05 on). A play from NX Play with controllers
+    /// working in the background passes DM_FOCUS_KEEP=1, which the host lets win over it.
+    static let pauseOnFocusLoss = "DM_PAUSE_ON_FOCUS_LOSS"
+
+    /// Why a setting does nothing in a play from NX Play, for its row to say so instead of silently not working; nil
+    /// when it works.
+    func overridden(_ setting: LauncherSetting) -> String? {
+        setting.env == Self.pauseOnFocusLoss && controllersInBackground
+            ? "Off while Controllers work while another app is in front is on (Settings \u{203A} Games \u{203A} Controllers)"
+            : nil
+    }
+
     /// Whether any built game's list has Press a button to join (nxnative from 2026-11-07 on).
     public var offersPressToJoin: Bool { globalSettings.contains { $0.env == Self.pressToJoin } }
 

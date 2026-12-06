@@ -33,7 +33,8 @@ struct GlobalGameSettings: View {
                             setting: setting, own: library.globalChoices[setting.env], follows: follows,
                             followsLabel: followsLabel,
                             resetHelp: follows.map { "Reset to default: \(setting.title(for: $0))" }
-                                ?? "Reset to \(followsLabel.lowercased())"
+                                ?? "Reset to \(followsLabel.lowercased())",
+                            overridden: library.overridden(setting)
                         ) { library.setGlobal($0, for: setting.env) }
                     }
                     Section {
@@ -182,7 +183,8 @@ extension GameSettingsSheet {
                 SettingRow(
                     setting: setting, own: library.own(setting, for: game),
                     follows: follows, followsLabel: "",
-                    resetHelp: "Reset to \(global == nil ? "default" : "global"): \(setting.title(for: follows))"
+                    resetHelp: "Reset to \(global == nil ? "default" : "global"): \(setting.title(for: follows))",
+                    overridden: library.overridden(setting)
                 ) { library.setOwn($0, setting, for: game) }
             }
             // the button map isn't a row of the list: with the controls, or on the first tab without them
