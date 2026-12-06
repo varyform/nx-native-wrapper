@@ -36,7 +36,7 @@ extension Library {
         } else {
             guard game.canExtract else { return .failure("\(game.name) can\u{2019}t be built: it is already.") }
         }
-        run(rebuild ? .rebuild : .extract, game, select: false)
+        run(rebuild ? .rebuild : .extract, game, select: false, intoGameFolder: true)
         guard let job = jobs[game.id], job.status.isActive else {
             return .failure(problem ?? "The build didn\u{2019}t start.")
         }
@@ -80,6 +80,6 @@ extension Library {
         return RemoteJob(
             id: job.id, kind: kind, status: job.status, progress: job.progress, note: job.note,
             warnings: job.warnings, gameStarted: job.gameStarted, logTotal: buffer.total, logFrom: from,
-            log: lines)
+            log: lines, intoGameFolder: buildsIntoGameFolder(job.command.environment, job.game))
     }
 }

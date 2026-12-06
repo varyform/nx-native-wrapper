@@ -120,3 +120,75 @@ extension NXPlayScriptTests {
         #expect(again.contains("host ran"))
     }
 }
+
+/// Two copies of a game, a build folder whose drive is away, and a game with a build in both places.
+extension NXPlayScriptTests {
+    /// The build folder's 0100000000001000_build, made for another game folder.
+    func othersRootBuild(_ other: String) throws -> URL {
+        let theirs = buildRoot.appending(path: "0100000000001000_build", directoryHint: .isDirectory)
+        try write(theirs.appending(path: "run/save/progress.bin"), "theirs")
+        try write(theirs.appending(path: "nxplay-game"), root.appending(path: other).path + "\n")
+        return theirs
+    }
+
+    @Test func aSecondCopyBuildsBesideItsFiles() throws {
+        try withRootBuilds()
+        try FileManager.default.createDirectory(at: root.appending(path: "Other"), withIntermediateDirectories: true)
+        let theirs = try othersRootBuild("Other")
+        try write(game.appending(path: "Game [0100000000001000][v0].nsp"), "game files")
+        let (status, output) = try nxplay(["--build-only"], environment: ["NXPLAY_BUILD_ROOT": buildRoot.path])
+        #expect(status == 0, "\(output)")
+        #expect(output.contains("this one builds beside its files"))
+        #expect(!(try String(contentsOf: root.appending(path: "built"), encoding: .utf8)).contains("--build-root"))
+        #expect(try String(contentsOf: theirs.appending(path: "nxplay-game"), encoding: .utf8).hasSuffix("/Other\n"))
+    }
+
+    @Test func aSecondCopyWhoseNamesSayNoIDLeavesTheBuildToTheFirst() throws {
+        try withRootBuilds()
+        try FileManager.default.createDirectory(at: root.appending(path: "Other"), withIntermediateDirectories: true)
+        let theirs = try othersRootBuild("Other")
+        let (_, output) = try nxplay(["--build-only"], environment: ["NXPLAY_BUILD_ROOT": buildRoot.path])
+        #expect(output.contains("leaves it that game's"))
+        #expect(try String(contentsOf: theirs.appending(path: "nxplay-game"), encoding: .utf8).hasSuffix("/Other\n"))
+    }
+
+    @Test func aRenamedGameTakesItsBuildBack() throws {
+        try withRootBuilds()
+        let theirs = try othersRootBuild("Old Name")  // gone from a games folder that is there
+        let (status, output) = try nxplay(["--build-only"], environment: ["NXPLAY_BUILD_ROOT": buildRoot.path])
+        #expect(status == 0, "\(output)")
+        #expect(try String(contentsOf: theirs.appending(path: "nxplay-game"), encoding: .utf8) == game.path + "\n")
+        #expect(try String(contentsOf: theirs.appending(path: "run/save/progress.bin"), encoding: .utf8) == "theirs")
+    }
+
+    @Test func aMissingBuildFolderBuildsNothingNew() throws {
+        try withRootBuilds()
+        let away = root.appending(path: "Unplugged/Builds").path
+        let (status, output) = try nxplay(["--build-only"], environment: ["NXPLAY_BUILD_ROOT": away])
+        #expect(status != 0)
+        #expect(output.contains("connect its drive"))
+        #expect(!FileManager.default.fileExists(atPath: build.path))
+
+        // one built beside the game still plays
+        let (built, _) = try nxplay(["--build-only"])
+        #expect(built == 0)
+        let (played, again) = try nxplay([], environment: ["NXPLAY_BUILD_ROOT": away])
+        #expect(played == 0, "\(again)")
+        #expect(again.contains("host ran"))
+    }
+
+    @Test func theBuildFolderBuildPlaysThoughTheOtherIsNewer() throws {
+        try withRootBuilds()
+        let (built, out) = try nxplay(["--build-only"])  // beside the game
+        #expect(built == 0, "\(out)")
+        let away = buildRoot.appending(path: "0100000000001000_build", directoryHint: .isDirectory)
+        try FileManager.default.copyItem(at: build, to: away)
+        try write(away.appending(path: "nxplay-game"), game.path + "\n")
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -3600)],
+            ofItemAtPath: away.appending(path: "start_mac.sh").path)
+        let (played, output) = try nxplay([], environment: ["NXPLAY_BUILD_ROOT": buildRoot.path])
+        #expect(played == 0, "\(output)")
+        #expect(output.contains("already built: \(away.path)/start_mac.sh"))
+    }
+}

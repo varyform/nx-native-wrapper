@@ -11,6 +11,8 @@ import Foundation
     /// The build was seen queued or running: only then does it stand for its game in a shared folder, so an old
     /// result on the host doesn't cover this Mac's own.
     var wasActive = false
+    /// The host builds into the game folder (RemoteJob.intoGameFolder).
+    var intoGameFolder = true
     let onCancel: @MainActor () -> Void
 
     init(macName: String, jobID: UUID, onCancel: @escaping @MainActor () -> Void) {
@@ -47,6 +49,7 @@ extension Job {
         guard let build = self.remote else { return }
         if status != remote.status { status = remote.status }
         if remote.status.isActive { build.wasActive = true }
+        build.intoGameFolder = remote.intoGameFolder ?? true
         if progress != remote.progress { progress = remote.progress }
         if note != remote.note { note = remote.note }
         if warnings != remote.warnings { warnings = remote.warnings }

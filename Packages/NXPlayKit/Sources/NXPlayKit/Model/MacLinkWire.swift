@@ -63,6 +63,9 @@ public struct RemoteJob: Codable, Sendable, Equatable {
     public var logTotal: Int
     public var logFrom: Int
     public var log: [LogLine]
+    /// Whether the build goes into the game folder, where a client sharing it finds it, or into the host's own build
+    /// folder (Library+BuildRoot); nil from a host before build folders, which always built into the game folder.
+    public var intoGameFolder: Bool? = nil
 }
 
 struct MacRequestFrame: Codable, Sendable {

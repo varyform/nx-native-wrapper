@@ -907,7 +907,7 @@ public final class Library {
     /// the player's answer when the cloud's save and this Mac's both changed (Library+CloudSave.swift).
     func run(
         _ kind: Job.Kind, _ game: Game, select: Bool = true, appSave: URL? = nil,
-        cloudChoice: CloudSave.Choice = .none
+        cloudChoice: CloudSave.Choice = .none, intoGameFolder: Bool = false
     ) {
         guard !isBusy(game) else { return }
         if game.isKept, kind.rewritesTheMacBuild {
@@ -915,6 +915,8 @@ public final class Library {
             return
         }
         guard var command = command(kind, game) else { return }
+        // a build another Mac asked for goes where that Mac finds it: the game folder both have (Library+MacHost)
+        if intoGameFolder { command.environment["NXPLAY_BUILD_ROOT"] = nil }
         // spelled out either way, so the shell's environment can't decide
         if kind == .play {
             command.environment["NXPLAY_SAVE"] = appSave == nil ? "nxplay" : "app"
@@ -1097,7 +1099,7 @@ public final class Library {
         // turned off, an iPhone app is built without the inbox's address, so it never sends; a Mac app's play sets
         // the app's own switch (and an update's repack keeps the address, for when it's turned on again)
         environment["NXPLAY_PREWARM_UPLOAD"] = contributesPrewarmLists ? "1" : "0"
-        environment["NXPLAY_BUILD_ROOT"] = buildRoot?.path
+        environment["NXPLAY_BUILD_ROOT"] = buildRootSet?.path
         // the mods' code patches go into every build: the Mac build, its app, an IPA and a device install
         environment["DM_EXEFS_PATCHES"] = exefsPatches(for: game)
         if !contributesPrewarmLists {

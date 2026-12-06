@@ -43,15 +43,19 @@ public enum GameScanner {
         let hasPackages = !packages.isEmpty || isDump
         // beside the game, and in the folder for new builds
         let linked = elsewhere.builds(for: folder)
-        let builds = (entries.filter(isBuildFolder) + linked).map(Build.init(folder:))
+        let beside = entries.filter(isBuildFolder).map(Build.init(folder:))
+        let away = linked.map(Build.init(folder:))
+        let builds = beside + away
         let apps = entries.filter(isMacApp) + elsewhere.apps(of: linked)
         let ipas = entries.filter { $0.pathExtension.lowercased() == "ipa" } + linked.compactMap(BuildRoot.ipa(of:))
         // a build with nothing but its run folder holds the saves of a removed game (Remove Game keeps them): no game
         // until its files come back
         guard hasPackages || builds.contains(where: \.hasContent) else { return nil }
 
-        // A derived profile can leave a second build folder: take the most finished one, then the newest
-        let build = builds.max { ($0.rank, $0.modified) < ($1.rank, $1.modified) }
+        // A derived profile can leave a second build folder: take the most finished one, then the newest. One that plays
+        // in the build folder wins over any beside the game, as nxplay's find_launcher picks it.
+        func best(_ builds: [Build]) -> Build? { builds.max { ($0.rank, $0.modified) < ($1.rank, $1.modified) } }
+        let build = best(away.filter(\.isReady)) ?? best(builds)
         let nacp = build?.nacpURL.flatMap(NACP.init(contentsOf:))
         let state: Game.State =
             build?.isReady == true ? .ready : build?.extract != nil ? .extracted : .notExtracted

@@ -29,3 +29,45 @@ extension LibraryTests {
         #expect(library.buildRoot?.path == builds.path)
     }
 }
+
+/// A build folder whose drive is away still goes to nxplay, which then asks for it instead of building a game anew in
+/// its game folder; one inside NX Play's own folder never does, as Uninstall deletes that.
+extension LibraryTests {
+    @Test func aMissingBuildFolderStillGoesToNXPlay() throws {
+        let top = FileManager.default.temporaryDirectory.appending(
+            path: "nxplay-buildroot-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let library = library()
+        library.buildRootPath = top.appending(path: "Away").path
+        #expect(library.buildRoot == nil)
+        #expect(library.buildRootSet?.lastPathComponent == "Away")
+        #expect(library.buildRootIsMissing)
+        #expect(library.buildRootProblem(library.buildRootPath)?.contains("connected") == true)
+
+        let home = top.appending(path: "NX Play", directoryHint: .isDirectory)
+        #expect(library.buildRootConflict(home.appending(path: "Builds").path, appHome: home) != nil)
+        #expect(library.buildRootConflict(top.appending(path: "Builds").path, appHome: home) == nil)
+    }
+}
+
+/// A paired Mac's build stands in for this Mac's only where both build into the game folder they share; a build
+/// another Mac asked for goes there, and an older host's job, saying nothing, did too.
+extension LibraryTests {
+    @Test func onlyBuildsIntoTheSharedGameFolderStandForEachOther() throws {
+        let top = FileManager.default.temporaryDirectory.appending(
+            path: "nxplay-buildroot-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: top) }
+        let folder = top.appending(path: "Games/Game", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data().write(to: folder.appending(path: "Game.nsp"))
+        let game = try #require(GameScanner.game(at: folder))
+        let library = library()
+        #expect(library.buildsIntoGameFolder(game))
+        try FileManager.default.createDirectory(at: top.appending(path: "Builds"), withIntermediateDirectories: true)
+        library.buildRootPath = top.appending(path: "Builds").path
+        #expect(!library.buildsIntoGameFolder(game))
+        #expect(library.buildsIntoGameFolder([:], game))
+
+        let old = #"{"id":"\#(UUID())","kind":"extract","status":{"running":{}},"warnings":[],"gameStarted":false,"logTotal":0,"logFrom":0,"log":[]}"#
+        #expect(try JSONDecoder().decode(RemoteJob.self, from: Data(old.utf8)).intoGameFolder == nil)
+    }
+}

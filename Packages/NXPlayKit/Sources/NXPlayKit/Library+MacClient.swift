@@ -23,7 +23,11 @@ extension Library {
         let local = Set(games.map(\.id))
         var covered: [Game.ID: Job] = [:]
         for mirrors in macLink.jobs.values {
-            for job in mirrors.values where local.contains(job.game.id) && job.remote?.wasActive == true {
+            // only where both Macs build into the game folder: a build folder's build is that Mac's alone
+            for job in mirrors.values
+            where local.contains(job.game.id) && job.remote?.wasActive == true && job.remote?.intoGameFolder == true
+                && games.first(where: { $0.id == job.game.id }).map(buildsIntoGameFolder) == true
+            {
                 // the running one wins over one that has ended
                 if let other = covered[job.game.id], other.status.isActive, !job.status.isActive { continue }
                 covered[job.game.id] = job

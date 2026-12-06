@@ -42,3 +42,25 @@ extension GameScannerTests {
         #expect(GameScanner.scan(roots: [games]).first { $0.name == "Metroid" }?.buildFolder == nil)
     }
 }
+
+/// A game with a build in both places shows the build folder's, the one nxplay plays, though the other is newer.
+extension GameScannerTests {
+    @Test func theBuildFolderBuildWinsOverOneBesideTheGame() throws {
+        let games = root.appending(path: "Games", directoryHint: .isDirectory)
+        let builds = root.appending(path: "Builds", directoryHint: .isDirectory)
+        try touch(games.appending(path: "Metroid/Metroid Dread.nsp"))
+        let away = try build(game: "Builds", titleID: "010093801237C000", versions: [0])
+        try (games.path + "/Metroid\n").write(
+            to: away.appending(path: BuildRoot.gameLink), atomically: true, encoding: .utf8)
+        let beside = try build(game: "Games/Metroid", titleID: "010093801237C000", versions: [0])
+        for b in [away, beside] {
+            try touch(b.appending(path: "start_mac.sh"))
+            try touch(b.appending(path: "tools/dmhost"), executable: true)
+        }
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: away.path)
+
+        let metroid = try #require(GameScanner.scan(roots: [games], buildRoot: builds).first)
+        #expect(metroid.buildFolder?.resolvingSymlinksInPath() == away.resolvingSymlinksInPath())
+    }
+}

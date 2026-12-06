@@ -132,7 +132,14 @@ build_root="${NXPLAY_BUILD_ROOT:-}"
 game_link=nxplay-game
 if [[ -n "$build_root" ]]; then
   if [[ ! -d "$build_root" ]]; then
-    warn "nxplay: the build folder $build_root isn't there (is its drive connected?): new builds go into the game folder"
+    # a build there would be made anew, its save empty, beside the game: only one beside it already plays
+    beside=0
+    for b in "$game"/*_build; do [[ -d "$b" ]] && beside=1; done
+    if [[ $beside -eq 0 ]]; then
+      warn "nxplay: the build folder $build_root isn't there: connect its drive, or clear Build folder in NX Play's Settings, to build or play this game"
+      exit 1
+    fi
+    warn "nxplay: the build folder $build_root isn't there (is its drive connected?): using the build beside the game"
     build_root=""
   elif ! grep -q -e '--build-root' "$repo/scripts/build_ipa_from_nsp.py" 2> /dev/null; then
     warn "nxplay: this nxnative has no --build-root (it came on 2026-12-06): new builds go into the game folder"
@@ -146,6 +153,10 @@ fi
 builds() {
   local b
   for b in "$game"/*_build; do [[ -d "$b" ]] && printf '%s\n' "$b"; done
+  builds_in_root
+}
+builds_in_root() {
+  local b
   [[ -n "$build_root" ]] || return 0
   for b in "$build_root"/*_build; do
     [[ -d "$b" && "$(cat "$b/$game_link" 2> /dev/null || true)" == "$game" ]] && printf '%s\n' "$b"
@@ -153,18 +164,39 @@ builds() {
   return 0
 }
 
-# Where nxnative builds this game: in the build folder only for a game without a build in its own folder (its builds
-# stay where they are), and not when the options name a place themselves
+# Whether a build in the build folder is another game's: one naming another game folder that is there, or one on a
+# drive that isn't connected now. A build naming a folder gone from a games folder that is there (renamed, removed in
+# Finder) is free, as is one naming nothing.
+owned_elsewhere() {
+  local named
+  named="$(cat "$1/$game_link" 2> /dev/null || true)"
+  [[ -n "$named" && "$named" != "$game" ]] || return 1
+  [[ "$(real_dir "$named")" == "$(real_dir "$game")" ]] && return 1
+  [[ -d "$named" || ! -d "$(dirname "$named")" ]]
+}
+
+# Where nxnative builds this game: in the build folder unless it has a build beside it and none there (its builds stay
+# where they are), or the options name a place themselves. nxnative names a build there by its title ID alone, so a
+# second copy of a game (another folder, another games folder) builds beside its files instead of taking the first
+# one's build and saves; the title IDs are the ones its file names give (Game [0100…][v0].nsp).
 place=()
 place_build() {
-  local a b
+  local a b id
   place=()
   [[ -n "$build_root" ]] || return 0
   for a in "$@"; do [[ "$a" == --work-dir* || "$a" == --build-root* ]] && return 0; done
-  for b in "$game"/*_build; do [[ -d "$b" ]] && return 0; done
+  if [[ -z "$(builds_in_root)" ]]; then
+    for b in "$game"/*_build; do [[ -d "$b" ]] && return 0; done
+  fi
+  for id in $(find "$game" -maxdepth 1 -type f -print | grep -oE '\[0100[0-9A-Fa-f]{12}\]' | tr -d '[]' | tr '[:lower:]' '[:upper:]' | sort -u); do
+    b="$build_root/${id}_build"
+    if [[ -d "$b" ]] && owned_elsewhere "$b"; then
+      say "nxplay: the build folder's ${id}_build is $(cat "$b/$game_link" 2> /dev/null || echo "another game's") (the same game in another folder): this one builds beside its files"
+      return 0
+    fi
+  done
   place=(--build-root "$build_root")
 }
-place_build "$@"
 
 # After a build in the build folder, its nxplay-game names the game: the folder from nxnative's "work folder (…): <path>"
 # line ($1: the build's output)
@@ -188,6 +220,11 @@ print(work)
 PY
 )"
   [[ -n "$work" && -d "$work" && "$(dirname "$work")" == "$build_root" ]] || return 0
+  # one whose title ID the file names didn't give: the other game keeps it
+  if owned_elsewhere "$work"; then
+    warn "nxplay: $(basename "$work") in the build folder is $(cat "$work/$game_link")'s (the same game in another folder): this one built into it but leaves it that game's; remove one of the two copies, or build this one with --work-dir"
+    return 0
+  fi
   printf '%s\n' "$game" > "$work/$game_link"
   claimed="$work"
 }
@@ -197,14 +234,18 @@ for a in "$@"; do
   if [[ "$a" == --program || "$a" == --program=* ]]; then picks_program=1; fi
 done
 
-# The newest <title ID>_build/start_mac.sh whose Mac host is still there
+# The newest <title ID>_build/start_mac.sh whose Mac host is still there: the build folder's first, so a game with a build
+# in both places plays the one NX Play shows (GameScanner) and its saves stay in one build
 find_launcher() {
-  local best="" f b
-  while IFS= read -r b; do
-    f="$b/$launcher_name"
-    [[ -f "$f" && -x "$b/tools/dmhost" ]] || continue
-    [[ -z "$best" || "$f" -nt "$best" ]] && best="$f"
-  done < <(builds)
+  local best="" f b list
+  for list in builds_in_root builds; do
+    while IFS= read -r b; do
+      f="$b/$launcher_name"
+      [[ -f "$f" && -x "$b/tools/dmhost" ]] || continue
+      [[ -z "$best" || "$f" -nt "$best" ]] && best="$f"
+    done < <("$list")
+    [[ -n "$best" ]] && break
+  done
   echo "$best"
 }
 
@@ -214,6 +255,7 @@ find_launcher() {
 # are covered, never a game that ends badly after it started.
 # A build linked from elsewhere (an APFS image beside an exFAT drive) is cloned beside its folder, on its own volume
 real_dir() { (cd -P "$1" 2> /dev/null && pwd); }
+place_build "$@"
 safety_of() { local real; real="$(real_dir "$1")"; echo "$(dirname "$real")/.$(basename "$real").before-rebuild"; }
 
 # APFS only: cp -c falls back to a full copy where it cannot clone (exFAT, a network share)
