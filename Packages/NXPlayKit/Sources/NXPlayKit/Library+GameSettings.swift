@@ -244,6 +244,7 @@ extension Library {
             var env = NXPlayCommand.environment(
                 nxnative: nxnativeRepo(for: $0), keys: keys, venv: AppHome.venv.path)
             env["NXPLAY_BUILD_ROOT"] = buildRootSet?.path  // where the build may be
+            env["NXPLAY_FORMER_BUILD_ROOTS"] = formerBuildRootsEnvironment
             return env
         }
         let folders = stale.map(\.folder.path)

@@ -11,6 +11,7 @@ extension NXPlayScriptTests {
         import os, sys
         game, args = sys.argv[1], sys.argv[2:]
         if game.endswith('_build'): b = game
+        elif '--work-dir' in args: b = args[args.index('--work-dir') + 1]
         elif '--build-root' in args: b = os.path.join(args[args.index('--build-root') + 1], '0100000000001000_build')
         else: b = os.path.join(game, '0100000000001000_build')
         for d in ('run', 'tools', 'patched_v0'): os.makedirs(os.path.join(b, d), exist_ok=True)
@@ -190,5 +191,83 @@ extension NXPlayScriptTests {
         let (played, output) = try nxplay([], environment: ["NXPLAY_BUILD_ROOT": buildRoot.path])
         #expect(played == 0, "\(output)")
         #expect(output.contains("already built: \(away.path)/start_mac.sh"))
+    }
+}
+
+/// A build folder set before: its games play and rebuild there until Move Build takes them to the folder set now, or
+/// back beside the game with none set.
+extension NXPlayScriptTests {
+    var oldRoot: URL { root.appending(path: "Old", directoryHint: .isDirectory) }
+
+    /// The game built into the old build folder, with a save, a Mac app and an IPA there.
+    func builtInOldRoot() throws -> URL {
+        try withRootBuilds()
+        try FileManager.default.createDirectory(at: oldRoot, withIntermediateDirectories: true)
+        let (status, output) = try nxplay(["--build-only"], environment: ["NXPLAY_BUILD_ROOT": oldRoot.path])
+        #expect(status == 0, "\(output)")
+        let built = oldRoot.appending(path: "0100000000001000_build", directoryHint: .isDirectory)
+        try write(built.appending(path: "run/save/progress.bin"), "saved")
+        let app = oldRoot.appending(path: "Game.app")
+        for host in ["dmhost", "nxnative"] {
+            try write(app.appending(path: "Contents/MacOS/\(host)"), "")
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: app.appending(path: "Contents/MacOS/\(host)").path)
+        }
+        try (["DMTitleID": "0100000000001000"] as NSDictionary).write(to: app.appending(path: "Contents/Info.plist"))
+        try write(oldRoot.appending(path: "Game.ipa"), "ipa")
+        try write(built.appending(path: "nxplay-ipa"), oldRoot.appending(path: "Game.ipa").path + "\n")
+        return built
+    }
+
+    @Test func aFormerBuildFolderPlaysAndRebuildsInPlace() throws {
+        let built = try builtInOldRoot()
+        let env = ["NXPLAY_BUILD_ROOT": buildRoot.path, "NXPLAY_FORMER_BUILD_ROOTS": "/nowhere\n" + oldRoot.path]
+        let (played, output) = try nxplay([], environment: env)
+        #expect(played == 0, "\(output)")
+        #expect(output.contains("already built: \(built.path)/start_mac.sh"))
+        let (rebuilt, again) = try nxplay(["--rebuild", "--build-only"], environment: env)
+        #expect(rebuilt == 0, "\(again)")
+        let args = try String(contentsOf: root.appending(path: "built"), encoding: .utf8)
+        #expect(args.contains("--work-dir \(built.path)"))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: buildRoot.path).isEmpty)
+        #expect(try String(contentsOf: built.appending(path: "run/save/progress.bin"), encoding: .utf8) == "saved")
+    }
+
+    @Test func movesFromAFormerBuildFolderToTheOneSetNow() throws {
+        _ = try builtInOldRoot()
+        let home = root.appending(path: "home", directoryHint: .isDirectory)
+        let env = [
+            "NXPLAY_BUILD_ROOT": buildRoot.path, "NXPLAY_FORMER_BUILD_ROOTS": oldRoot.path, "HOME": home.path,
+        ]
+        let (status, output) = try nxplay(["--move-build"], environment: env)
+        #expect(status == 0, "\(output)")
+        let moved = buildRoot.appending(path: "0100000000001000_build")
+        let fm = FileManager.default
+        #expect(try String(contentsOf: moved.appending(path: "run/save/progress.bin"), encoding: .utf8) == "saved")
+        #expect(try String(contentsOf: moved.appending(path: "nxplay-game"), encoding: .utf8) == game.path + "\n")
+        #expect(fm.fileExists(atPath: buildRoot.appending(path: "Game.app/Contents/MacOS/dmhost").path))
+        #expect(
+            try String(contentsOf: moved.appending(path: "nxplay-ipa"), encoding: .utf8)
+                == buildRoot.appending(path: "Game.ipa").path + "\n")
+        #expect(try fm.contentsOfDirectory(atPath: oldRoot.path).filter { $0 != "built" }.isEmpty)
+    }
+
+    @Test func movesBackBesideTheGameWithNoBuildFolderSet() throws {
+        _ = try builtInOldRoot()
+        let home = root.appending(path: "home", directoryHint: .isDirectory)
+        let env = ["NXPLAY_BUILD_ROOT": "", "NXPLAY_FORMER_BUILD_ROOTS": oldRoot.path, "HOME": home.path]
+        let (status, output) = try nxplay(["--move-build"], environment: env)
+        #expect(status == 0, "\(output)")
+        let fm = FileManager.default
+        #expect(try String(contentsOf: build.appending(path: "run/save/progress.bin"), encoding: .utf8) == "saved")
+        #expect(!fm.fileExists(atPath: build.appending(path: "nxplay-game").path))
+        #expect(!fm.fileExists(atPath: build.appending(path: "nxplay-ipa").path))
+        #expect(fm.fileExists(atPath: game.appending(path: "Game.app/Contents/MacOS/dmhost").path))
+        #expect(fm.fileExists(atPath: game.appending(path: "Game.ipa").path))
+
+        // and plays from there, the former folder empty
+        let (played, again) = try nxplay([], environment: ["HOME": home.path])
+        #expect(played == 0, "\(again)")
+        #expect(again.contains("already built: \(build.path)/start_mac.sh"))
     }
 }

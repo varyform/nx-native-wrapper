@@ -12,8 +12,13 @@ public enum GameScanner {
     /// Every games folder's games, by name; a folder that isn't there (a disk not connected) has none. Builds in
     /// `buildRoot` (Library.buildRoot) join the games they name.
     public static func scan(roots: [URL], buildRoot: URL? = nil) -> [Game] {
+        scan(roots: roots, buildRoots: buildRoot.map { [$0] } ?? [])
+    }
+
+    /// … and in build folders set before it (Library.formerBuildRoots), which their games play from until moved.
+    static func scan(roots: [URL], buildRoots: [URL]) -> [Game] {
         var seen = Set<Game.ID>()
-        let elsewhere = BuildRoot(buildRoot)
+        let elsewhere = BuildRoot(buildRoots)
         return roots.flatMap { games(in: $0, elsewhere) }
             .filter { seen.insert($0.id).inserted }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }

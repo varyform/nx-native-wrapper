@@ -130,16 +130,28 @@ game="$(cd "$1" && pwd)"; shift
 # sharing a games folder each keep their builds apart
 build_root="${NXPLAY_BUILD_ROOT:-}"
 game_link=nxplay-game
+# Build folders set before (NXPLAY_FORMER_BUILD_ROOTS, one per line): their games play and rebuild there until
+# --move-build takes their builds to the build folder set now, or back beside the game
+former_roots=()
+while IFS= read -r f; do
+  [[ -n "$f" && -d "$f" ]] && former_roots+=("$(cd "$f" && pwd)")
+done <<< "${NXPLAY_FORMER_BUILD_ROOTS:-}"
+root_missing=0
 if [[ -n "$build_root" ]]; then
   if [[ ! -d "$build_root" ]]; then
-    # a build there would be made anew, its save empty, beside the game: only one beside it already plays
+    root_missing=1
+    # a build there would be made anew, its save empty, beside the game: only one beside it, or in a build folder set
+    # before, already plays
     beside=0
     for b in "$game"/*_build; do [[ -d "$b" ]] && beside=1; done
+    for r in ${former_roots[@]+"${former_roots[@]}"}; do
+      for b in "$r"/*_build; do [[ "$(cat "$b/$game_link" 2> /dev/null || true)" == "$game" ]] && beside=1; done
+    done
     if [[ $beside -eq 0 ]]; then
       warn "nxplay: the build folder $build_root isn't there: connect its drive, or clear Build folder in NX Play's Settings, to build or play this game"
       exit 1
     fi
-    warn "nxplay: the build folder $build_root isn't there (is its drive connected?): using the build beside the game"
+    warn "nxplay: the build folder $build_root isn't there (is its drive connected?): using the build the game has"
     build_root=""
   elif ! grep -q -e '--build-root' "$repo/scripts/build_ipa_from_nsp.py" 2> /dev/null; then
     warn "nxplay: this nxnative has no --build-root (it came on 2026-12-06): new builds go into the game folder"
@@ -155,13 +167,22 @@ builds() {
   for b in "$game"/*_build; do [[ -d "$b" ]] && printf '%s\n' "$b"; done
   builds_in_root
 }
+# … in the build folder, then in those set before
 builds_in_root() {
-  local b
-  [[ -n "$build_root" ]] || return 0
-  for b in "$build_root"/*_build; do
-    [[ -d "$b" && "$(cat "$b/$game_link" 2> /dev/null || true)" == "$game" ]] && printf '%s\n' "$b"
+  local b r
+  for r in ${build_root:+"$build_root"} ${former_roots[@]+"${former_roots[@]}"}; do
+    for b in "$r"/*_build; do
+      [[ -d "$b" && "$(cat "$b/$game_link" 2> /dev/null || true)" == "$game" ]] && printf '%s\n' "$b"
+    done
   done
   return 0
+}
+
+# Whether a folder is the build folder or one set before
+is_root() {
+  local r
+  for r in ${build_root:+"$build_root"} ${former_roots[@]+"${former_roots[@]}"}; do [[ "$1" == "$r" ]] && return 0; done
+  return 1
 }
 
 # Whether a build in the build folder is another game's: one naming another game folder that is there, or one on a
@@ -183,8 +204,14 @@ place=()
 place_build() {
   local a b id
   place=()
-  [[ -n "$build_root" ]] || return 0
   for a in "$@"; do [[ "$a" == --work-dir* || "$a" == --build-root* ]] && return 0; done
+  # one in a build folder set before rebuilds where it is (nxnative would start anew in the one set now)
+  b="$(builds_in_root | head -1)"
+  if [[ -n "$b" && "$(dirname "$b")" != "$build_root" ]]; then
+    place=(--work-dir "$b")
+    return 0
+  fi
+  [[ -n "$build_root" ]] || return 0
   if [[ -z "$(builds_in_root)" ]]; then
     for b in "$game"/*_build; do [[ -d "$b" ]] && return 0; done
   fi
@@ -219,7 +246,7 @@ for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
 print(work)
 PY
 )"
-  [[ -n "$work" && -d "$work" && "$(dirname "$work")" == "$build_root" ]] || return 0
+  [[ -n "$work" && -d "$work" ]] && is_root "$(dirname "$work")" || return 0
   # one whose title ID the file names didn't give: the other game keeps it
   if owned_elsewhere "$work"; then
     warn "nxplay: $(basename "$work") in the build folder is $(cat "$work/$game_link")'s (the same game in another folder): this one built into it but leaves it that game's; remove one of the two copies, or build this one with --work-dir"
@@ -300,7 +327,11 @@ restore_build() {
   done < <(builds)
   # one whose build folder the failed rebuild removed altogether: beside the game, or in the build folder when its
   # clone names this game
-  for safety in "$game"/.*_build.before-rebuild ${build_root:+"$build_root"/.*_build.before-rebuild}; do
+  local r clones=()
+  for r in "$game" ${build_root:+"$build_root"} ${former_roots[@]+"${former_roots[@]}"}; do
+    for safety in "$r"/.*_build.before-rebuild; do clones+=("$safety"); done
+  done
+  for safety in "${clones[@]}"; do
     [[ -d "$safety" ]] || continue
     if [[ "$(dirname "$safety")" != "$game" && "$(cat "$safety/$game_link" 2> /dev/null || true)" != "$game" ]]; then
       continue
@@ -317,13 +348,14 @@ restore_build
 # The game's Mac app (Make Mac App): <game name>.app in the game folder with the Mac host inside, not any app that
 # happens to be there; or beside its build in the build folder, the app of one of its title IDs. The newest one.
 find_app() {
-  local best="" a ids="" b
-  if [[ -n "$build_root" ]]; then
-    while IFS= read -r b; do
-      [[ "$(dirname "$b")" == "$build_root" ]] && ids+=" $(basename "$b" _build) "
-    done < <(builds)
-  fi
-  for a in "$game"/*.app ${ids:+"$build_root"/*.app}; do
+  local best="" a ids="" b homes=("$game")
+  while IFS= read -r b; do
+    ids+=" $(basename "$b" _build) "
+    homes+=("$(dirname "$b")")
+  done < <(builds_in_root)
+  local apps=() h
+  for h in "${homes[@]}"; do for a in "$h"/*.app; do apps+=("$a"); done; done
+  for a in "${apps[@]}"; do
     [[ -x "$a/Contents/MacOS/dmhost" && -x "$a/Contents/MacOS/nxnative" ]] || continue
     if [[ "$(dirname "$a")" != "$game" && "$ids" != *" $(plist "$a" DMTitleID) "* ]]; then continue; fi
     [[ -z "$best" || "$a" -nt "$best" ]] && best="$a"
@@ -446,13 +478,13 @@ if [[ $settings_only -eq 1 ]]; then
   exit 0
 fi
 
-# Moves a folder into the build folder ($1 → $2): a rename on the same drive, else a copy under a temporary name, then
-# the original goes; a copy that stops (a cancel, a full drive) leaves the original as it was and removes the part. The
-# original is renamed before it's deleted, so one that stops halfway is no longer a build the game plays from.
+# Moves a folder ($1 → $2): a rename on the same drive, else a copy under a temporary name, then the original goes; a
+# copy that stops (a cancel, a full drive) leaves the original as it was and removes the part. The original is renamed
+# before it's deleted, so one that stops halfway is no longer a build the game plays from.
 moving=""
-move_into_root() {
+move_to() {
   local from="$1" to="$2"
-  if [[ "$(stat -f %d "$from")" == "$(stat -f %d "$build_root")" ]]; then
+  if [[ "$(stat -f %d "$from")" == "$(stat -f %d "$(dirname "$to")")" ]]; then
     mv "$from" "$to"
     return
   fi
@@ -461,59 +493,80 @@ move_into_root() {
   ditto "$from" "$moving" && mv "$moving" "$to" && moving="" && mv "$from" "$from.removing" && rm -rf "$from.removing"
 }
 
-# NX Play's Move Build to Build Folder: the builds beside the game go to the build folder, each naming its game, with
-# the Mac app and IPAs beside them, as a build there would have put them. The launcher's paths follow at the next play
+# NX Play's Move Build: the game's builds go to the build folder, from beside the game or from a build folder set
+# before, each naming its game, with their Mac apps and IPAs beside them, as a build there would have put them; with
+# no build folder set, from one set before back beside the game. The launcher's paths follow at the next play
 # (relocate), and the app's start from Finder is pointed at the moved save now (share_save). A build linked from
-# elsewhere stays, and so does one the build folder already has under its name (another copy of the game's).
+# elsewhere stays, and so does one whose place already has its name (another copy of the game's).
 if [[ $move_build -eq 1 ]]; then
-  if [[ -z "$build_root" ]]; then warn "nxplay: no build folder to move the build to (NXPLAY_BUILD_ROOT)"; exit 1; fi
+  if (( root_missing )); then warn "nxplay: the build folder isn't there: connect its drive to move builds into it"; exit 1; fi
+  if [[ -z "$build_root" && ${#former_roots[@]} -eq 0 ]]; then
+    warn "nxplay: no build folder to move the build to or from (NXPLAY_BUILD_ROOT, NXPLAY_FORMER_BUILD_ROOTS)"
+    exit 1
+  fi
+  to="${build_root:-$game}"
   trap '[[ -n "$moving" ]] && rm -rf "$moving"' EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  moved=""
   # what a move that stopped while deleting left
-  for b in "$game"/*.removing; do [[ -e "$b" ]] && rm -rf "$b"; done
-  for b in "$game"/*_build; do
-    [[ -d "$b" ]] || continue
-    name="$(basename "$b")"
+  for b in "$game"/*.removing ${build_root:+"$build_root"/*.removing}; do [[ -e "$b" ]] && rm -rf "$b"; done
+  sources=()
+  if [[ -n "$build_root" ]]; then
+    for b in "$game"/*_build; do [[ -d "$b" ]] && sources+=("$b"); done
+  fi
+  while IFS= read -r b; do [[ "$(dirname "$b")" != "$build_root" ]] && sources+=("$b"); done < <(builds_in_root)
+  moved="" extras=()
+  for b in ${sources[@]+"${sources[@]}"}; do
+    name="$(basename "$b")" from="$(dirname "$b")"
     if [[ -L "$b" ]]; then say "nxplay: $name is linked from elsewhere: it stays where it is"; continue; fi
-    if [[ -e "$build_root/$name" ]]; then
-      warn "nxplay: the build folder already has a $name (another copy of this game's): this one stays beside the game"
+    if [[ -e "$to/$name" ]]; then
+      warn "nxplay: $to already has a $name (another copy of this game's): this one stays where it is"
       continue
     fi
-    say "nxplay: moving $name to $build_root ($(/usr/bin/du -sh "$b" | awk '{ print $1 }'))"
+    # its Mac apps and IPA where it was, which go with it: not the game folder's own, which go with any build
+    ipa="$(cat "$b/nxplay-ipa" 2> /dev/null || true)"
+    if [[ "$from" != "$game" ]]; then
+      [[ -f "$ipa" ]] && extras+=("$ipa")
+      for a in "$from"/*.app; do
+        [[ -x "$a/Contents/MacOS/dmhost" && "$(plist "$a" DMTitleID)" == "$(basename "$b" _build)" ]] && extras+=("$a")
+      done
+    fi
+    say "nxplay: moving $name to $to ($(/usr/bin/du -sh "$b" | awk '{ print $1 }'))"
     # named first, so it's this game's the moment it's there
-    printf '%s\n' "$game" > "$b/$game_link"
-    if ! move_into_root "$b" "$build_root/$name"; then
-      rm -f "$b/$game_link"
-      warn "nxplay: $name could not be moved: it stays beside the game"
+    [[ "$to" != "$game" ]] && printf '%s\n' "$game" > "$b/$game_link"
+    if ! move_to "$b" "$to/$name"; then
+      warn "nxplay: $name could not be moved: it stays where it was"
       exit 1
     fi
+    # beside the game, the build needs no name and its IPA is found by its folder
+    [[ "$to" == "$game" ]] && rm -f "$to/$name/$game_link" "$to/$name/nxplay-ipa"
     # the IPA's game files, named by their path
-    files="$build_root/$name/ipa-game-files"
+    files="$to/$name/ipa-game-files"
     if [[ -f "$files" ]]; then
       image="$(cat "$files")"
-      [[ "$image" == "$b/"* ]] && printf '%s\n' "$build_root/$name/${image#"$b/"}" > "$files"
+      [[ "$image" == "$b/"* ]] && printf '%s\n' "$to/$name/${image#"$b/"}" > "$files"
     fi
-    moved="$build_root/$name"
+    moved="$to/$name"
   done
-  if [[ -z "$moved" ]]; then say "nxplay: no build beside the game to move"; exit 0; fi
-  for a in "$game"/*.app "$game"/*.ipa; do
-    [[ -e "$a" ]] || continue
+  if [[ -z "$moved" ]]; then say "nxplay: no build to move"; exit 0; fi
+  if [[ "$to" != "$game" ]]; then
+    for a in "$game"/*.app "$game"/*.ipa; do [[ -e "$a" ]] && extras+=("$a"); done
+  fi
+  for a in ${extras[@]+"${extras[@]}"}; do
     case "$a" in *.app) [[ -x "$a/Contents/MacOS/dmhost" ]] || continue ;; esac
-    if [[ -e "$build_root/$(basename "$a")" ]]; then
-      warn "nxplay: the build folder already has a $(basename "$a"): this one stays beside the game"
+    if [[ -e "$to/$(basename "$a")" ]]; then
+      warn "nxplay: $to already has a $(basename "$a"): this one stays where it is"
       continue
     fi
     say "nxplay: moving $(basename "$a") beside the build"
-    move_into_root "$a" "$build_root/$(basename "$a")" || { warn "nxplay: $(basename "$a") could not be moved"; exit 1; }
+    move_to "$a" "$to/$(basename "$a")" || { warn "nxplay: $(basename "$a") could not be moved"; exit 1; }
     case "$a" in
       *.app)
-        [[ -f "$a.key" ]] && mv "$a.key" "$build_root/$(basename "$a").key"
-        app="$build_root/$(basename "$a")"
+        [[ -f "$a.key" ]] && mv "$a.key" "$to/$(basename "$a").key"
+        app="$to/$(basename "$a")"
         build="$(builds | grep "/$(plist "$app" DMTitleID)_build\$" | tail -1 || true)"
         [[ -n "$build" ]] && share_save "$app" "$build" ;;
-      *.ipa) printf '%s\n' "$build_root/$(basename "$a")" > "$moved/nxplay-ipa" ;;
+      *.ipa) [[ "$to" != "$game" ]] && printf '%s\n' "$to/$(basename "$a")" > "$moved/nxplay-ipa" ;;
     esac
   done
   say "nxplay: moved; the game plays from $moved"
@@ -1192,7 +1245,7 @@ if [[ $ipa -eq 1 ]]; then
   # nxnative writes the IPA beside the build: in the build folder its name doesn't say whose it is, so the build
   # names it (nxplay-ipa), for NX Play
   ipa_home="$game"
-  [[ -n "$claimed" ]] && ipa_home="$build_root"
+  [[ -n "$claimed" ]] && ipa_home="$(dirname "$claimed")"
   ipa_file="$(find "$ipa_home" -maxdepth 1 -iname '*.ipa' -newer "$ipa_t0" -print -quit)"
   if [[ -n "$claimed" && -n "$ipa_file" ]]; then printf '%s\n' "$ipa_file" > "$claimed/nxplay-ipa"; fi
   image=""

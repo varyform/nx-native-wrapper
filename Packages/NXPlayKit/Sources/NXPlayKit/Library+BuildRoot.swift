@@ -22,9 +22,7 @@ extension Library {
         buildRootSet.map { !GameScanner.isDirectory($0) } ?? false
     }
 
-    private static func folder(_ path: String) -> URL {
-        URL(filePath: (path as NSString).expandingTildeInPath, directoryHint: .isDirectory)
-    }
+    private static func folder(_ path: String) -> URL { buildRootURL(path) }
 
     /// Whether the checkout's build script takes --build-root.
     public var offersBuildRoot: Bool {
@@ -43,19 +41,27 @@ extension Library {
         return game.buildFolder.map { GameRemoval.isInside($0, game.folder) } ?? false
     }
 
-    /// Whether the game's build can go to the build folder (Move Build to Build Folder): one beside the game, not linked
-    /// from elsewhere, while nothing runs for it.
+    /// Whether the game's build can move (Move Build): to the build folder from beside the game (not one linked from
+    /// elsewhere), or from a former build folder to the one set now, or back beside the game with none set; while
+    /// nothing runs for it, and not while the build folder's drive is away.
     public func canMoveBuild(_ game: Game) -> Bool {
-        guard buildRoot != nil, let build = game.buildFolder else { return false }
-        return GameRemoval.isInside(build, game.folder) && !GameScanner.isSymbolicLink(build) && !isBusy(game)
+        guard let build = game.buildFolder, !isBusy(game), !buildRootIsMissing else { return false }
+        if isInFormerBuildRoot(build) { return true }
+        return buildRoot != nil && GameRemoval.isInside(build, game.folder) && !GameScanner.isSymbolicLink(build)
     }
 
-    /// The build, its Mac app and IPAs into the build folder (nxplay --move-build): a job, one game after another,
-    /// with its log and Cancel, as a copy from another drive can take a while.
+    /// The build, its Mac app and IPAs into the build folder, or back beside the game (nxplay --move-build): a job,
+    /// one game after another, with its log and Cancel, as a copy from another drive can take a while.
     public func moveBuild(_ game: Game, select: Bool = true) { run(.moveBuild, game, select: select) }
 
     /// The games whose builds are still beside them.
-    public var gamesWithBuildsBeside: [Game] { games.filter(canMoveBuild) }
+    public var gamesWithBuildsBeside: [Game] {
+        guard buildRoot != nil else { return [] }
+        return games.filter {
+            canMoveBuild($0) && $0.buildFolder.map { GameRemoval.isInside($0, $0.deletingLastPathComponent()) } == true
+                && !isInFormerBuildRoot($0.buildFolder!)
+        }
+    }
 
     /// What's wrong with a folder for the builds; nil when it will do.
     public func buildRootProblem(_ path: String) -> String? {

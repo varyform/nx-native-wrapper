@@ -11,8 +11,8 @@ struct LibraryDisk: Sendable {
     /// As the builds wrote them, without NX Play's Frame rate row (Library.withFrameRateTrials).
     let lists: [Game.ID: LauncherSettings]
 
-    static func read(roots: [URL], repo: URL, buildRoot: URL? = nil) -> LibraryDisk {
-        let games = GameScanner.scan(roots: roots, buildRoot: buildRoot)
+    static func read(roots: [URL], repo: URL, buildRoots: [URL] = []) -> LibraryDisk {
+        let games = GameScanner.scan(roots: roots, buildRoots: buildRoots)
         let own = Library.ownRepos(of: games)
         return LibraryDisk(
             games: games, ownRepos: own, profiles: Library.gameProfiles(of: games, repo: repo, own: own),
@@ -66,10 +66,11 @@ extension Library {
         let mine = diskGeneration
         let roots = roots
         let repo = repoURL
-        let buildRoot = buildRoot
+        pruneFormerBuildRoots()
+        let buildRoots = scannedBuildRoots
         Task {
             let disk = await Task.detached(priority: .userInitiated) {
-                LibraryDisk.read(roots: roots, repo: repo, buildRoot: buildRoot)
+                LibraryDisk.read(roots: roots, repo: repo, buildRoots: buildRoots)
             }.value
             guard mine == diskGeneration else { return }
             apply(disk)

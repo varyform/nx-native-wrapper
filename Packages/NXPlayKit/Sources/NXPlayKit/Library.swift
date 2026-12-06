@@ -33,6 +33,8 @@ public final class Library {
         static let fullScreenGames = "fullScreenGames"
         static let saveBackup = "saveBackupRepository"
         static let buildRoot = "buildRoot"
+        static let settledBuildRoot = "settledBuildRoot"
+        static let formerBuildRoots = "formerBuildRoots"
         static let allowOtherMetal = "allowOtherMetal"
         static let lookUpIssues = "lookUpNXNativeIssues"
         static let contributesPrewarmLists = "contributePrewarmLists"
@@ -81,6 +83,12 @@ public final class Library {
     /// A folder of this Mac's own for new builds (nxplay's NXPLAY_BUILD_ROOT, Library+BuildRoot.swift); empty puts them
     /// in the game folder, as before.
     public var buildRootPath: String { didSet { defaults.set(buildRootPath, forKey: Keys.buildRoot) } }
+    /// The build folder as it was last settled on (Library+BuildRoot's settleBuildRoot): the field changes at each key.
+    var settledBuildRootPath: String { didSet { defaults.set(settledBuildRootPath, forKey: Keys.settledBuildRoot) } }
+    /// Build folders set before that still hold builds: their games play from them until moved (formerBuildRoots).
+    public internal(set) var formerBuildRootPaths: [String] {
+        didSet { defaults.set(formerBuildRootPaths, forKey: Keys.formerBuildRoots) }
+    }
     /// A clone of the player's private repository that saves are backed up to while games play; empty for none.
     public var saveBackupPath: String {
         didSet { defaults.set(saveBackupPath, forKey: Keys.saveBackup) }
@@ -377,7 +385,10 @@ public final class Library {
         nxnativePath = defaults.string(forKey: Keys.nxnative) ?? AppHome.defaultNXNative
         keysPath = defaults.string(forKey: Keys.keys) ?? NSHomeDirectory() + "/.switch/prod.keys"
         saveBackupPath = defaults.string(forKey: Keys.saveBackup) ?? ""
-        buildRootPath = defaults.string(forKey: Keys.buildRoot) ?? ""
+        let buildRootPath = defaults.string(forKey: Keys.buildRoot) ?? ""
+        self.buildRootPath = buildRootPath
+        settledBuildRootPath = defaults.string(forKey: Keys.settledBuildRoot) ?? buildRootPath
+        formerBuildRootPaths = defaults.stringArray(forKey: Keys.formerBuildRoots) ?? []
         cloudSaves = defaults.string(forKey: Keys.cloudSaves) ?? ""
         controllerPlayers =
             defaults.string(forKey: Keys.controllerPlayers).flatMap(
@@ -492,7 +503,8 @@ public final class Library {
     /// Reads the games from the disk now; coming back to the app does it in the background (refreshInBackground).
     public func refresh() {
         diskGeneration += 1
-        apply(LibraryDisk.read(roots: roots, repo: repoURL, buildRoot: buildRoot))
+        pruneFormerBuildRoots()
+        apply(LibraryDisk.read(roots: roots, repo: repoURL, buildRoots: scannedBuildRoots))
     }
 
     var repoURL: URL {
@@ -1100,6 +1112,7 @@ public final class Library {
         // the app's own switch (and an update's repack keeps the address, for when it's turned on again)
         environment["NXPLAY_PREWARM_UPLOAD"] = contributesPrewarmLists ? "1" : "0"
         environment["NXPLAY_BUILD_ROOT"] = buildRootSet?.path
+        environment["NXPLAY_FORMER_BUILD_ROOTS"] = formerBuildRootsEnvironment
         // the mods' code patches go into every build: the Mac build, its app, an IPA and a device install
         environment["DM_EXEFS_PATCHES"] = exefsPatches(for: game)
         if !contributesPrewarmLists {

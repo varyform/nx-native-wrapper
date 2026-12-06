@@ -8,17 +8,18 @@ struct BuildRoot: Sendable {
     static let gameLink = "nxplay-game"
     static let ipaLink = "nxplay-ipa"
 
-    let folder: URL?
     private let builds: [String: [URL]]
     private let apps: [String: [URL]]
 
-    static let none = BuildRoot(nil)
+    static let none = BuildRoot([])
 
-    init(_ folder: URL?) {
-        self.folder = folder
+    init(_ folder: URL?) { self.init(folder.map { [$0] } ?? []) }
+
+    /// The build folder and those set before it (Library.formerBuildRoots).
+    init(_ folders: [URL]) {
         var builds: [String: [URL]] = [:]
         var apps: [String: [URL]] = [:]
-        for child in folder.map(GameScanner.children(of:)) ?? [] {
+        for child in folders.flatMap(GameScanner.children(of:)) {
             if GameScanner.isBuildFolder(child) {
                 if let game = Self.game(of: child) { builds[Self.key(game), default: []].append(child) }
             } else if GameScanner.isMacApp(child), let id = Self.titleID(ofApp: child) {
@@ -38,6 +39,9 @@ struct BuildRoot: Sendable {
 
     /// A folder as both sides see it: nxplay writes the path it was given, the library has its own spelling of it.
     static func key(_ folder: URL) -> String { folder.standardizedFileURL.resolvingSymlinksInPath().path }
+
+    /// Whether no build here names a game.
+    var isEmpty: Bool { builds.isEmpty }
 
     /// The game's builds here.
     func builds(for game: URL) -> [URL] { builds[Self.key(game)] ?? [] }

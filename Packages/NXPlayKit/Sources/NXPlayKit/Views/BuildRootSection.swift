@@ -33,6 +33,9 @@ struct BuildRootSection: View {
                     )
                 }
             }
+            ForEach(library.formerBuildRootPaths, id: \.self) { path in
+                FormerBuildRootRow(path: path)
+            }
             if problem == nil, !library.buildRootPath.isEmpty, !library.offersBuildRoot {
                 Label(
                     "This nxnative can\u{2019}t build there yet (it came on 2026-12-06): update it, or new builds go beside the games.",
@@ -42,7 +45,7 @@ struct BuildRootSection: View {
             }
         } footer: {
             Footer(
-                "Empty: each game\u{2019}s build goes into its own folder, as before. With a folder, a new build goes there instead, with its Mac app or IPA beside it: games on a big, slow or shared drive build and play from a fast one, and on a network share the builds stay this Mac\u{2019}s own. A game that has a build in its own folder keeps building there. The saves are in the build, so they go with it."
+                "Empty: each game\u{2019}s build goes into its own folder, as before. With a folder, a new build goes there instead, with its Mac app or IPA beside it: games on a big, slow or shared drive build and play from a fast one, and on a network share the builds stay this Mac\u{2019}s own. A game that has a build in its own folder keeps building there. The saves are in the build, so they go with it; change the folder and the old one\u{2019}s builds keep playing until you move them."
             )
         }
         // the games join their builds there; typed a letter at a time, so once the typing stops
@@ -54,6 +57,7 @@ struct BuildRootSection: View {
             try? await Task.sleep(for: .seconds(0.6))
             guard !Task.isCancelled else { return }
             self.shown = library.buildRootPath
+            library.settleBuildRoot()
             library.refreshInBackground()
         }
     }
