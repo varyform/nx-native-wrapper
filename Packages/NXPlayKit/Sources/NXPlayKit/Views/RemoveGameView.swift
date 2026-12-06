@@ -125,9 +125,7 @@ struct RemoveGameView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             } else {
-                Text(
-                    "Its saves stay in the folder (\(game.buildFolder?.lastPathComponent ?? "the build")/run)\(cheats(removal) ? ", and so do its cheats" : ""). Put the game files back in it and the game plays on from them."
-                )
+                Text(savesStay(removal))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -135,6 +133,17 @@ struct RemoveGameView: View {
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.5)))
+    }
+
+    /// Where the kept saves are: in the game folder, or in the build folder (BuildRoot), whose build keeps naming the
+    /// game folder, which itself goes once empty.
+    private func savesStay(_ removal: GameRemoval) -> String {
+        let build = game.buildFolder?.lastPathComponent ?? "the build"
+        let cheats = cheats(removal) ? ", and so do its cheats" : ""
+        guard let folder = game.buildFolder, !GameRemoval.isInside(folder, game.folder) else {
+            return "Its saves stay in the folder (\(build)/run)\(cheats). Put the game files back in it and the game plays on from them."
+        }
+        return "Its saves stay in the build folder (\(build)/run)\(cheats). Put the game files back in a folder named \u{201C}\(game.folder.lastPathComponent)\u{201D} where it was and the game plays on from them."
     }
 
     private func remove() {

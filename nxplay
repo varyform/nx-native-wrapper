@@ -6,7 +6,7 @@
 #   --build-only   build (when needed) and save the launcher, without starting the game
 #   (a <title ID>_build/keep file stops nxnative updates from rebuilding that build; --rebuild still does)
 #   (without its game files, a game builds from what its build extracted of them, as nxnative can: extract/v*)
-#   --ipa          build the iOS IPA instead, into the game folder
+#   --ipa          build the iOS IPA instead, into the game folder (beside the build in the build folder)
 #   --without-game-files  with --ipa or --device: leave the game's RomFS out of the app (nxnative's --romfs separate).
 #                  It's small, and the game files go into the app's folder on the device once per game version:
 #                  copied there with --device and --install-on (over USB, or devicectl for a small game), by hand
@@ -15,7 +15,8 @@
 #   --sign-p12 <file> --sign-profile <file>  with --ipa: sign the IPA with a .p12 certificate (its password in
 #                  NXPLAY_P12_PASSWORD) and a provisioning profile, instead of leaving it unsigned
 #   --install-on <udid>  with --ipa and --sign-p12: install the signed IPA on the device and start it
-#   --mac-app      pack a standalone Mac app of the game instead, <game name>.app in the game folder;
+#   --mac-app      pack a standalone Mac app of the game instead, <game name>.app in the game folder (beside the
+#                  build in the build folder);
 #                  it keeps its own save in ~/Library/Application Support/nxnative/<title ID>
 #   --device <udid>  install on a device through Xcode instead: prepare the game's Xcode project, build it signed
 #                  with your team (Xcode > Settings > Apple Accounts), install and start it; pass --team-id <id>
@@ -25,8 +26,9 @@
 #   --allow-other-metal  build shaders with this Mac's Metal compiler even when nxnative tested another one
 #                  (nxnative's own --allow-other-metal, passed to every build; issue #242)
 #   --lang <code>  game language for this run (DM_LANG: en-US, ja, fr, de, zh-Hans, ...); it must be one the game has
-#   --move-build   move the game's builds beside it into the build folder (NXPLAY_BUILD_ROOT), saves included, with
-#                  its Mac app and IPAs, and exit: at once on the same drive, by copying from another
+#   --move-build   move the game's builds into the build folder (NXPLAY_BUILD_ROOT), from beside the game or from a
+#                  build folder set before; with none set, from one set before back beside the game. Saves, Mac app
+#                  and IPAs go with them; at once on the same drive, by copying from another. Then exit
 #   --settings     write the game's settings list (<title ID>_build/nxplay-settings.json, nxnative's dm/games/settings.py)
 #                  for a game already built, without updating nxnative, and exit; a build and a play write it too.
 #                  Each setting is an environment variable (DM_FPS_TARGET=30, ...) the game reads when it starts
@@ -34,7 +36,10 @@
 #        NXPLAY_VENV (Python environment; default .venv in this checkout, made by bin/setup), NX_KEYS (default ~/.switch/prod.keys),
 #        NXPLAY_BUILD_ROOT (a folder for new builds instead of the game folder, nxnative's --build-root: <title ID>_build
 #        there, with its Mac app or IPA beside it; each build names its game folder in its nxplay-game file. A game
-#        that has a build in its own folder keeps building there),
+#        that has a build in its own folder keeps building there. While the folder isn't there, a game without a
+#        build elsewhere stops instead of building anew with an empty save),
+#        NXPLAY_FORMER_BUILD_ROOTS (build folders set before, one per line: their games play and rebuild there until
+#        --move-build moves them),
 #        DM_SAVE (a save folder of your own, for this play: one on an APFS volume for a game on exFAT, where a save
 #        can't be written; instead of the build's run/save, which NX Play's save backups and transfers use),
 #        DM_SAVE_SYNC (nxnative's cloud saves: a folder, icloud, or 0; passed on to the game as it is),
@@ -176,6 +181,15 @@ builds_in_root() {
     done
   done
   return 0
+}
+
+# A path as the output names it: from the game folder, or from the build folder it's in
+shown() {
+  local r
+  for r in "$game" ${build_root:+"$build_root"} ${former_roots[@]+"${former_roots[@]}"}; do
+    [[ "$1" == "$r"/* ]] && { echo "${1#"$r"/}"; return; }
+  done
+  echo "$1"
 }
 
 # Whether a folder is the build folder or one set before
@@ -1087,10 +1101,10 @@ fi
 
 play_shaders_note() {
   if [[ "$from" != "$game" ]]; then
-    say "nxplay: no game files: building from what ${from#"$game"/} extracted of them"
+    say "nxplay: no game files: building from what $(shown "$from") extracted of them"
   fi
   if (( play_shaders_count )); then
-    say "nxplay: adding the shaders the game compiled while playing ($play_shaders_count in ${play_shaders[1]#"$game"/}, nxnative's --glslc-play)"
+    say "nxplay: adding the shaders the game compiled while playing ($play_shaders_count in $(shown "${play_shaders[1]}"), nxnative's --glslc-play)"
   fi
 }
 
@@ -1537,7 +1551,7 @@ play_shaders_report() {
   (( n )) || return 0
   local when="Rebuild, or the next nxnative update"
   [[ -f "$(dirname "$play_launcher")/keep" ]] && when="Rebuild (the build is kept)"
-  say "nxplay: the game compiled $n shader$([[ $n == 1 ]] || echo s) while playing that its build may lack (a scene drawn without them); they're kept in ${play_dir#"$game"/}, and its next build adds them: $when"
+  say "nxplay: the game compiled $n shader$([[ $n == 1 ]] || echo s) while playing that its build may lack (a scene drawn without them); they're kept in $(shown "$play_dir"), and its next build adds them: $when"
 }
 
 # NXPLAY_NVN_RUNTIME=1 (NX Play's Settings): a shader the build lacks is translated when the game first uses it, by

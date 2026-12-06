@@ -77,10 +77,19 @@ private struct PackForm: View {
         }
     }
 
+    /// Where nxnative puts the IPA: beside the build, which a new one makes in the build folder when one is set.
+    private var ipaInBuildFolder: Bool {
+        if let build = packing.game.buildFolder { return !GameRemoval.isInside(build, packing.game.folder) }
+        return library.buildRoot != nil
+    }
+
     @ViewBuilder private var target: some View {
         Picker("Make", selection: $packing.toDevice) {
             Text("Install on a device").tag(true)
-            Text("An IPA file in the game folder").tag(false)
+            // nxnative writes it beside the build: in the build folder for one there (BuildRoot)
+            Text(
+                ipaInBuildFolder ? "An IPA file in the build folder, beside the game\u{2019}s build" : "An IPA file in the game folder"
+            ).tag(false)
         }
         .pickerStyle(.radioGroup)
         .labelsHidden()
