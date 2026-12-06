@@ -76,6 +76,12 @@ struct GameActions: View {
                 game.map(library.makeMacApp)
             }
             .disabled(busy || kept || game?.isExtracted != true || game?.canBuildFromFiles != true)
+            if library.buildRoot != nil {
+                Button("Move Build to Build Folder", systemImage: "folder.badge.gearshape") {
+                    if let game { library.moveBuild(game) }
+                }
+                .disabled(game.map { !library.canMoveBuild($0) } ?? true)
+            }
             Button("Transfer Saves…", systemImage: "arrow.left.arrow.right") {
                 game.map(library.transferSaves)
             }

@@ -76,3 +76,47 @@ extension NXPlayScriptTests {
         #expect(FileManager.default.fileExists(atPath: build.appending(path: "start_mac.sh").path))
     }
 }
+
+/// Move Build to Build Folder (--move-build): the build beside the game, its Mac app and IPA go to the build folder.
+extension NXPlayScriptTests {
+    @Test func movesTheBuildAppAndIPAIntoTheBuildFolder() throws {
+        try withRootBuilds()
+        let home = root.appending(path: "home", directoryHint: .isDirectory)
+        let env = ["NXPLAY_BUILD_ROOT": buildRoot.path, "HOME": home.path]
+        let (built, out) = try nxplay(["--build-only"], environment: ["HOME": home.path])  // beside the game
+        #expect(built == 0, "\(out)")
+        try write(build.appending(path: "run/save/progress.bin"), "saved")
+        let app = game.appending(path: "Game.app")
+        try write(app.appending(path: "Contents/MacOS/dmhost"), "")
+        try write(app.appending(path: "Contents/MacOS/nxnative"), "")
+        for host in ["dmhost", "nxnative"] {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: app.appending(path: "Contents/MacOS/\(host)").path)
+        }
+        try (["DMTitleID": "0100000000001000"] as NSDictionary).write(to: app.appending(path: "Contents/Info.plist"))
+        try write(game.appending(path: "Game.ipa"), "ipa")
+
+        let (status, output) = try nxplay(["--move-build"], environment: env)
+        #expect(status == 0, "\(output)")
+        let moved = buildRoot.appending(path: "0100000000001000_build")
+        let fm = FileManager.default
+        #expect(!fm.fileExists(atPath: build.path))
+        #expect(try String(contentsOf: moved.appending(path: "run/save/progress.bin"), encoding: .utf8) == "saved")
+        #expect(try String(contentsOf: moved.appending(path: "nxplay-game"), encoding: .utf8) == game.path + "\n")
+        #expect(fm.fileExists(atPath: buildRoot.appending(path: "Game.app/Contents/MacOS/dmhost").path))
+        #expect(
+            try String(contentsOf: moved.appending(path: "nxplay-ipa"), encoding: .utf8)
+                == buildRoot.appending(path: "Game.ipa").path + "\n")
+        // the app's start from Finder plays the moved save
+        let shared = try String(
+            contentsOf: home.appending(path: "Library/Application Support/nxnative/0100000000001000/env.txt"),
+            encoding: .utf8)
+        #expect(shared.contains("DM_SAVE=\(moved.path)/run/save"))
+
+        // the next play takes the moved build, its launcher's paths moved with it
+        let (played, again) = try nxplay([], environment: env)
+        #expect(played == 0, "\(again)")
+        #expect(again.contains("already built: \(moved.path)/start_mac.sh"))
+        #expect(again.contains("host ran"))
+    }
+}

@@ -16,6 +16,20 @@ extension Library {
         return (try? String(contentsOf: script, encoding: .utf8))?.contains("--build-root") == true
     }
 
+    /// Whether the game's build can go to the build folder (Move Build to Build Folder): one beside the game, not linked
+    /// from elsewhere, while nothing runs for it.
+    public func canMoveBuild(_ game: Game) -> Bool {
+        guard buildRoot != nil, let build = game.buildFolder else { return false }
+        return GameRemoval.isInside(build, game.folder) && !GameScanner.isSymbolicLink(build) && !isBusy(game)
+    }
+
+    /// The build, its Mac app and IPAs into the build folder (nxplay --move-build): a job, one game after another,
+    /// with its log and Cancel, as a copy from another drive can take a while.
+    public func moveBuild(_ game: Game, select: Bool = true) { run(.moveBuild, game, select: select) }
+
+    /// The games whose builds are still beside them.
+    public var gamesWithBuildsBeside: [Game] { games.filter(canMoveBuild) }
+
     /// What's wrong with a folder for the builds; nil when it will do. Not a games folder or one inside one, whose
     /// builds would show as games, nor one holding a games folder.
     public func buildRootProblem(_ path: String) -> String? {

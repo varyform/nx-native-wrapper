@@ -1116,6 +1116,7 @@ public final class Library {
             }
             arguments = packed
         case .macApp: arguments = ["--mac-app"] + lang + [game.folder.path]
+        case .moveBuild: arguments = ["--move-build", game.folder.path]
         case .play:
             // Console Mode starts every game in full screen, whatever its setting (--fullscreen wins over the
             // environment)

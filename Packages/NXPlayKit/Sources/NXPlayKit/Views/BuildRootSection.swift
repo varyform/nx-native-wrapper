@@ -5,6 +5,7 @@ struct BuildRootSection: View {
     @Environment(Library.self) private var library
     /// The path the page opened with: opening it reads nothing again.
     @State private var shown: String?
+    @State private var confirmingMove = false
 
     var body: some View {
         @Bindable var library = library
@@ -15,7 +16,24 @@ struct BuildRootSection: View {
                 isValid: library.buildRootPath.isEmpty ? nil : problem == nil, prompt: "Beside each game")
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            } else if !library.buildRootPath.isEmpty && !library.offersBuildRoot {
+            } else if library.buildRoot != nil, !library.gamesWithBuildsBeside.isEmpty {
+                let beside = library.gamesWithBuildsBeside
+                LabeledContent("\(beside.count) game\(beside.count == 1 ? "" : "s") still build beside the game files") {
+                    Button("Move Their Builds Here\u{2026}") { confirmingMove = true }
+                }
+                // a whole library of builds from another drive is a copy of hundreds of GB
+                .confirmationDialog(
+                    "Move \(beside.count) build\(beside.count == 1 ? "" : "s") to the build folder?",
+                    isPresented: $confirmingMove
+                ) {
+                    Button("Move") { beside.forEach { library.moveBuild($0, select: false) } }
+                } message: {
+                    Text(
+                        "Each build goes with its saves, Mac app and IPAs, one game after another. On the same drive that\u{2019}s instant; from another drive each build is copied, then removed from beside the game, which for a big library can take hours. The games can\u{2019}t play while theirs moves."
+                    )
+                }
+            }
+            if problem == nil, !library.buildRootPath.isEmpty, !library.offersBuildRoot {
                 Label(
                     "This nxnative can\u{2019}t build there yet (it came on 2026-12-06): update it, or new builds go beside the games.",
                     systemImage: "exclamationmark.triangle"

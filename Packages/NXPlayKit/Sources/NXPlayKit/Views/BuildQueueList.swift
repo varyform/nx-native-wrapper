@@ -114,6 +114,7 @@ extension Job.Kind {
         case .pack(let request): request.title
         case .macApp: "Make Mac App"
         case .install(let device): "Install on \(device.name)"
+        case .moveBuild: "Move Build"
         }
     }
 }

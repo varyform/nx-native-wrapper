@@ -25,6 +25,8 @@
 #   --allow-other-metal  build shaders with this Mac's Metal compiler even when nxnative tested another one
 #                  (nxnative's own --allow-other-metal, passed to every build; issue #242)
 #   --lang <code>  game language for this run (DM_LANG: en-US, ja, fr, de, zh-Hans, ...); it must be one the game has
+#   --move-build   move the game's builds beside it into the build folder (NXPLAY_BUILD_ROOT), saves included, with
+#                  its Mac app and IPAs, and exit: at once on the same drive, by copying from another
 #   --settings     write the game's settings list (<title ID>_build/nxplay-settings.json, nxnative's dm/games/settings.py)
 #                  for a game already built, without updating nxnative, and exit; a build and a play write it too.
 #                  Each setting is an environment variable (DM_FPS_TARGET=30, ...) the game reads when it starts
@@ -78,12 +80,14 @@ fi
 launcher_name=start_mac.sh
 
 rebuild=0 explicit_rebuild=0 fps=0 fullscreen=0 other_metal=() build_only=0 ipa=0 mac_app=0 lang="" device="" settings_only=0
+move_build=0
 without_game_files=0 push_again=0 sign_p12="" sign_profile="" install_on=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --rebuild) rebuild=1 explicit_rebuild=1; shift ;;
     --build-only) build_only=1; shift ;;
     --settings) settings_only=1; shift ;;
+    --move-build) move_build=1; shift ;;
     --ipa) ipa=1; shift ;;
     --without-game-files) without_game_files=1; shift ;;
     --push-game-files) push_again=1; shift ;;
@@ -116,7 +120,7 @@ if [[ -n "$device$install_on" && ! "$device$install_on" =~ ^[0-9A-Fa-f-]+$ ]]; t
   exit 2
 fi
 if [[ $# -lt 1 ]]; then
-  echo "usage: $(basename "$0") [--rebuild] [--build-only] [--settings] [--ipa [--sign-p12 <file> --sign-profile <file> [--install-on <udid>]] | --mac-app | --device <udid>] [--without-game-files] [--push-game-files] [--fps] [--fullscreen] [--allow-other-metal] [--lang <code>] <game folder> [build_ipa_from_nsp.py options...]" >&2
+  echo "usage: $(basename "$0") [--rebuild] [--build-only] [--settings] [--move-build] [--ipa [--sign-p12 <file> --sign-profile <file> [--install-on <udid>]] | --mac-app | --device <udid>] [--without-game-files] [--push-game-files] [--fps] [--fullscreen] [--allow-other-metal] [--lang <code>] <game folder> [build_ipa_from_nsp.py options...]" >&2
   exit 2
 fi
 game="$(cd "$1" && pwd)"; shift
@@ -397,6 +401,80 @@ if [[ $settings_only -eq 1 ]]; then
   write_settings "$launcher"
   [[ -f "$(dirname "$launcher")/$settings_name" ]] || exit 1
   say "settings: $(dirname "$launcher")/$settings_name"
+  exit 0
+fi
+
+# Moves a folder into the build folder ($1 → $2): a rename on the same drive, else a copy under a temporary name, then
+# the original goes; a copy that stops (a cancel, a full drive) leaves the original as it was and removes the part. The
+# original is renamed before it's deleted, so one that stops halfway is no longer a build the game plays from.
+moving=""
+move_into_root() {
+  local from="$1" to="$2"
+  if [[ "$(stat -f %d "$from")" == "$(stat -f %d "$build_root")" ]]; then
+    mv "$from" "$to"
+    return
+  fi
+  moving="$to.moving"
+  rm -rf "$moving"
+  ditto "$from" "$moving" && mv "$moving" "$to" && moving="" && mv "$from" "$from.removing" && rm -rf "$from.removing"
+}
+
+# NX Play's Move Build to Build Folder: the builds beside the game go to the build folder, each naming its game, with
+# the Mac app and IPAs beside them, as a build there would have put them. The launcher's paths follow at the next play
+# (relocate), and the app's start from Finder is pointed at the moved save now (share_save). A build linked from
+# elsewhere stays, and so does one the build folder already has under its name (another copy of the game's).
+if [[ $move_build -eq 1 ]]; then
+  if [[ -z "$build_root" ]]; then warn "nxplay: no build folder to move the build to (NXPLAY_BUILD_ROOT)"; exit 1; fi
+  trap '[[ -n "$moving" ]] && rm -rf "$moving"' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  moved=""
+  # what a move that stopped while deleting left
+  for b in "$game"/*.removing; do [[ -e "$b" ]] && rm -rf "$b"; done
+  for b in "$game"/*_build; do
+    [[ -d "$b" ]] || continue
+    name="$(basename "$b")"
+    if [[ -L "$b" ]]; then say "nxplay: $name is linked from elsewhere: it stays where it is"; continue; fi
+    if [[ -e "$build_root/$name" ]]; then
+      warn "nxplay: the build folder already has a $name (another copy of this game's): this one stays beside the game"
+      continue
+    fi
+    say "nxplay: moving $name to $build_root ($(/usr/bin/du -sh "$b" | awk '{ print $1 }'))"
+    # named first, so it's this game's the moment it's there
+    printf '%s\n' "$game" > "$b/$game_link"
+    if ! move_into_root "$b" "$build_root/$name"; then
+      rm -f "$b/$game_link"
+      warn "nxplay: $name could not be moved: it stays beside the game"
+      exit 1
+    fi
+    # the IPA's game files, named by their path
+    files="$build_root/$name/ipa-game-files"
+    if [[ -f "$files" ]]; then
+      image="$(cat "$files")"
+      [[ "$image" == "$b/"* ]] && printf '%s\n' "$build_root/$name/${image#"$b/"}" > "$files"
+    fi
+    moved="$build_root/$name"
+  done
+  if [[ -z "$moved" ]]; then say "nxplay: no build beside the game to move"; exit 0; fi
+  for a in "$game"/*.app "$game"/*.ipa; do
+    [[ -e "$a" ]] || continue
+    case "$a" in *.app) [[ -x "$a/Contents/MacOS/dmhost" ]] || continue ;; esac
+    if [[ -e "$build_root/$(basename "$a")" ]]; then
+      warn "nxplay: the build folder already has a $(basename "$a"): this one stays beside the game"
+      continue
+    fi
+    say "nxplay: moving $(basename "$a") beside the build"
+    move_into_root "$a" "$build_root/$(basename "$a")" || { warn "nxplay: $(basename "$a") could not be moved"; exit 1; }
+    case "$a" in
+      *.app)
+        [[ -f "$a.key" ]] && mv "$a.key" "$build_root/$(basename "$a").key"
+        app="$build_root/$(basename "$a")"
+        build="$(builds | grep "/$(plist "$app" DMTitleID)_build\$" | tail -1 || true)"
+        [[ -n "$build" ]] && share_save "$app" "$build" ;;
+      *.ipa) printf '%s\n' "$build_root/$(basename "$a")" > "$moved/nxplay-ipa" ;;
+    esac
+  done
+  say "nxplay: moved; the game plays from $moved"
   exit 0
 fi
 

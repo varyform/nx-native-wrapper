@@ -13,13 +13,15 @@ public final class Job: Identifiable {
         case macApp
         /// Through Xcode: prepare the project, build it signed, install and start it.
         case install(Device)
+        /// The build beside the game, with its Mac app and IPAs, into the build folder (Library+BuildRoot).
+        case moveBuild
 
         /// Builds in the Mac build's work folder with the current nxnative, rewriting the patched game code and the
         /// shader tables its launcher runs: not for a kept build.
         public var rewritesTheMacBuild: Bool {
             switch self {
             case .pack, .macApp, .install: true
-            case .extract, .rebuild, .play: false
+            case .extract, .rebuild, .play, .moveBuild: false
             }
         }
     }
