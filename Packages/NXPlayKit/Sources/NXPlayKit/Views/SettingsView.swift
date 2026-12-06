@@ -73,6 +73,7 @@ private struct GeneralSettings: View {
         @Bindable var library = library
         SettingsPage {
             GamesFoldersSection()
+            BuildRootSection()
             Section {
                 PathField(
                     title: "prod.keys", path: $library.keysPath, directory: false,
@@ -230,7 +231,7 @@ private struct UpdatesTab: View {
     }
 }
 
-private struct PathField: View {
+struct PathField: View {
     let title: LocalizedStringKey
     @Binding var path: String
     let directory: Bool

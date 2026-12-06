@@ -241,8 +241,10 @@ extension Library {
         // a game pinned to its own checkout lists the settings that checkout knows
         let keys = (keysPath as NSString).expandingTildeInPath
         let environment = stale.map {
-            NXPlayCommand.environment(
+            var env = NXPlayCommand.environment(
                 nxnative: nxnativeRepo(for: $0), keys: keys, venv: AppHome.venv.path)
+            env["NXPLAY_BUILD_ROOT"] = buildRoot?.path  // where the build may be
+            return env
         }
         let folders = stale.map(\.folder.path)
         await Task.detached {

@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **Build folder** in Settings › General: new builds go to a folder of their own, with their Mac apps and IPAs, instead of beside each game (nxnative's `--build-root`, from 2026-12-06). Games on a big, slow or shared drive build and play from a fast one. A game that already has a build keeps it where it is.
+
 ### Changed
 
 - **Pause when the game window loses focus** (a game setting of nxnative from 2026-12-05 on) is greyed out, saying why, while Controllers work while another app is in front is on: the game keeps running in the background then, and the pause did nothing.

@@ -18,7 +18,7 @@ import Testing
         return UserDefaults(suiteName: suite)!
     }
 
-    private func library() -> Library {
+    func library() -> Library {
         Library(defaults: defaults(), isScreenshot: true)  // no devicectl
     }
 

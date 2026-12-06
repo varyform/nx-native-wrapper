@@ -221,7 +221,7 @@ import Testing
 
     // MARK: - Fixtures
 
-    private func build(
+    func build(
         game: String, titleID: String, versions: [Int], title: String? = "Metroid Dread"
     ) throws -> URL {
         let folder = root.appending(path: "\(game)/\(titleID)_build", directoryHint: .isDirectory)
@@ -253,7 +253,7 @@ import Testing
         #expect(games.first?.folder.lastPathComponent == "Balatro")
     }
 
-    private func touch(_ url: URL, executable: Bool = false) throws {
+    func touch(_ url: URL, executable: Bool = false) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data().write(to: url)

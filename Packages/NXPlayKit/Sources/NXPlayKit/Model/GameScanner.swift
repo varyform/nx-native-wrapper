@@ -9,22 +9,26 @@ public enum GameScanner {
     /// nxplay's mark of a kept build (Keep This Build).
     static let keepName = "keep"
 
-    /// Every games folder's games, by name; a folder that isn't there (a disk not connected) has none.
-    public static func scan(roots: [URL]) -> [Game] {
+    /// Every games folder's games, by name; a folder that isn't there (a disk not connected) has none. Builds in
+    /// `buildRoot` (Library.buildRoot) join the games they name.
+    public static func scan(roots: [URL], buildRoot: URL? = nil) -> [Game] {
         var seen = Set<Game.ID>()
-        return roots.flatMap(games(in:))
+        let elsewhere = BuildRoot(buildRoot)
+        return roots.flatMap { games(in: $0, elsewhere) }
             .filter { seen.insert($0.id).inserted }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     /// A folder of games, one per subfolder; or, with none, a game's own folder: its files at the top level.
-    static func games(in root: URL) -> [Game] {
-        let inside = children(of: root).compactMap(game(at:))
-        if inside.isEmpty, let game = game(at: root) { return [game] }
+    static func games(in root: URL, _ elsewhere: BuildRoot = .none) -> [Game] {
+        let inside = children(of: root).compactMap { game(at: $0, elsewhere) }
+        if inside.isEmpty, let game = game(at: root, elsewhere) { return [game] }
         return inside
     }
 
-    public static func game(at folder: URL) -> Game? {
+    public static func game(at folder: URL) -> Game? { game(at: folder, .none) }
+
+    static func game(at folder: URL, _ elsewhere: BuildRoot) -> Game? {
         guard isDirectory(folder) else { return nil }
         let entries = children(of: folder)
         let encrypted = entries.filter {
@@ -37,7 +41,11 @@ public enum GameScanner {
         let nup = encrypted.isEmpty ? nups.first : nil
         let isDump = packages.isEmpty && GameDump.isDump(folder)
         let hasPackages = !packages.isEmpty || isDump
-        let builds = entries.filter(isBuildFolder).map(Build.init(folder:))
+        // beside the game, and in the folder for new builds
+        let linked = elsewhere.builds(for: folder)
+        let builds = (entries.filter(isBuildFolder) + linked).map(Build.init(folder:))
+        let apps = entries.filter(isMacApp) + elsewhere.apps(of: linked)
+        let ipas = entries.filter { $0.pathExtension.lowercased() == "ipa" } + linked.compactMap(BuildRoot.ipa(of:))
         // a build with nothing but its run folder holds the saves of a removed game (Remove Game keeps them): no game
         // until its files come back
         guard hasPackages || builds.contains(where: \.hasContent) else { return nil }
@@ -59,14 +67,14 @@ public enum GameScanner {
             languages: nacp?.languages ?? [],
             iconURL: build?.iconURL,
             buildFolder: build?.folder,
-            ipaURL: newest(entries.filter { $0.pathExtension.lowercased() == "ipa" }),
+            ipaURL: newest(ipas),
             ipaGameFiles: build.flatMap { ipaGameFiles(in: $0.folder) },
             xcodeBuildFolder: build.map {
                 $0.folder.appending(path: "xcode-derived-data", directoryHint: .isDirectory)
             }
             .flatMap { isDirectory($0) ? $0 : nil },
             // nxnative's app: <game name>.app with its Mac host inside (not any app that happens to be there)
-            macAppURL: newest(entries.filter(isMacApp)),
+            macAppURL: newest(apps),
             hasPackages: hasPackages,
             canBuildFromBuild: build?.extractsGame == true
                 && !children(of: folder.appending(path: "aoc", directoryHint: .isDirectory)).contains {
@@ -87,7 +95,7 @@ public enum GameScanner {
                 FileManager.default.fileExists(atPath: $0.folder.appending(path: keepName).path)
             } ?? false,
             macAppOutdated: build.flatMap { build in
-                newest(entries.filter(isMacApp)).map { isOutdated(app: $0, build: build.folder) }
+                newest(apps).map { isOutdated(app: $0, build: build.folder) }
             } ?? false,
             nxnativeLink: Library.nxnativeLink(in: folder),
             state: state

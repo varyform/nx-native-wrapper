@@ -30,6 +30,9 @@
 #                  Each setting is an environment variable (DM_FPS_TARGET=30, ...) the game reads when it starts
 # env:   NXNATIVE (repository; default ./nxnative in this checkout, as bin/setup clones it, else ../nxnative beside it),
 #        NXPLAY_VENV (Python environment; default .venv in this checkout, made by bin/setup), NX_KEYS (default ~/.switch/prod.keys),
+#        NXPLAY_BUILD_ROOT (a folder for new builds instead of the game folder, nxnative's --build-root: <title ID>_build
+#        there, with its Mac app or IPA beside it; each build names its game folder in its nxplay-game file. A game
+#        that has a build in its own folder keeps building there),
 #        DM_SAVE (a save folder of your own, for this play: one on an APFS volume for a game on exFAT, where a save
 #        can't be written; instead of the build's run/save, which NX Play's save backups and transfers use),
 #        DM_SAVE_SYNC (nxnative's cloud saves: a folder, icloud, or 0; passed on to the game as it is),
@@ -117,6 +120,73 @@ if [[ $# -lt 1 ]]; then
   exit 2
 fi
 game="$(cd "$1" && pwd)"; shift
+
+# New builds go to NXPLAY_BUILD_ROOT, this Mac's own folder for them, when nxnative has --build-root (from 2026-12-06):
+# <title ID>_build there names its game folder in nxplay-game, as the title ID is all its name says and two Macs
+# sharing a games folder each keep their builds apart
+build_root="${NXPLAY_BUILD_ROOT:-}"
+game_link=nxplay-game
+if [[ -n "$build_root" ]]; then
+  if [[ ! -d "$build_root" ]]; then
+    warn "nxplay: the build folder $build_root isn't there (is its drive connected?): new builds go into the game folder"
+    build_root=""
+  elif ! grep -q -e '--build-root' "$repo/scripts/build_ipa_from_nsp.py" 2> /dev/null; then
+    warn "nxplay: this nxnative has no --build-root (it came on 2026-12-06): new builds go into the game folder"
+    build_root=""
+  else
+    build_root="$(cd "$build_root" && pwd)"
+  fi
+fi
+
+# The game's build folders, one per line: <title ID>_build in the game folder, and the build folder's that name it
+builds() {
+  local b
+  for b in "$game"/*_build; do [[ -d "$b" ]] && printf '%s\n' "$b"; done
+  [[ -n "$build_root" ]] || return 0
+  for b in "$build_root"/*_build; do
+    [[ -d "$b" && "$(cat "$b/$game_link" 2> /dev/null || true)" == "$game" ]] && printf '%s\n' "$b"
+  done
+  return 0
+}
+
+# Where nxnative builds this game: in the build folder only for a game without a build in its own folder (its builds
+# stay where they are), and not when the options name a place themselves
+place=()
+place_build() {
+  local a b
+  place=()
+  [[ -n "$build_root" ]] || return 0
+  for a in "$@"; do [[ "$a" == --work-dir* || "$a" == --build-root* ]] && return 0; done
+  for b in "$game"/*_build; do [[ -d "$b" ]] && return 0; done
+  place=(--build-root "$build_root")
+}
+place_build "$@"
+
+# After a build in the build folder, its nxplay-game names the game: the folder from nxnative's "work folder (…): <path>"
+# line ($1: the build's output)
+claimed=""
+claim_build() {
+  local work
+  [[ -n "$build_root" ]] || return 0
+  work="$(python3 - "$1" <<'PY'
+import json, sys
+work = ''
+for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
+    line = line.rstrip('\n').rsplit('\r', 1)[-1]
+    if line.startswith('{"ev": '):
+        try: event = json.loads(line)
+        except ValueError: continue
+        if event.get('ev') != 'say': continue
+        line = event.get('msg', '')
+    if 'work folder (' in line and '): ' in line:
+        work = line.rsplit('): ', 1)[1]
+print(work)
+PY
+)"
+  [[ -n "$work" && -d "$work" && "$(dirname "$work")" == "$build_root" ]] || return 0
+  printf '%s\n' "$game" > "$work/$game_link"
+  claimed="$work"
+}
 # one program of a multi-program application, picked from the game files (nxnative's --program)
 picks_program=0
 for a in "$@"; do
@@ -125,11 +195,12 @@ done
 
 # The newest <title ID>_build/start_mac.sh whose Mac host is still there
 find_launcher() {
-  local best="" f
-  for f in "$game"/*_build/"$launcher_name"; do
-    [[ -f "$f" && -x "$(dirname "$f")/tools/dmhost" ]] || continue
+  local best="" f b
+  while IFS= read -r b; do
+    f="$b/$launcher_name"
+    [[ -f "$f" && -x "$b/tools/dmhost" ]] || continue
     [[ -z "$best" || "$f" -nt "$best" ]] && best="$f"
-  done
+  done < <(builds)
   echo "$best"
 }
 
@@ -174,19 +245,22 @@ safety_copy() {
 # Puts a build's clone back in its place; also the one a killed run left (a half-made build is no use)
 restore_build() {
   local build real safety
-  for build in "$game"/*_build; do
-    [[ -d "$build" ]] || continue
+  while IFS= read -r build; do
     safety="$(safety_of "$build")"
     [[ -d "$safety" ]] || continue
     real="$(real_dir "$build")"
     rm -rf "$real" && mv "$safety" "$real" \
       && warn "nxplay: the rebuild did not finish: the build from before it is back, and the game plays as it did"
-  done
-  # one whose build folder the failed rebuild removed altogether
-  for safety in "$game"/.*_build.before-rebuild; do
+  done < <(builds)
+  # one whose build folder the failed rebuild removed altogether: beside the game, or in the build folder when its
+  # clone names this game
+  for safety in "$game"/.*_build.before-rebuild ${build_root:+"$build_root"/.*_build.before-rebuild}; do
     [[ -d "$safety" ]] || continue
+    if [[ "$(dirname "$safety")" != "$game" && "$(cat "$safety/$game_link" 2> /dev/null || true)" != "$game" ]]; then
+      continue
+    fi
     build="$(basename "$safety" .before-rebuild)"
-    build="$game/${build#.}"
+    build="$(dirname "$safety")/${build#.}"
     [[ -e "$build" ]] && continue
     mv "$safety" "$build" \
       && warn "nxplay: the rebuild did not finish: the build from before it is back, and the game plays as it did"
@@ -195,11 +269,17 @@ restore_build() {
 restore_build
 
 # The game's Mac app (Make Mac App): <game name>.app in the game folder with the Mac host inside, not any app that
-# happens to be there. The newest one.
+# happens to be there; or beside its build in the build folder, the app of one of its title IDs. The newest one.
 find_app() {
-  local best="" a
-  for a in "$game"/*.app; do
+  local best="" a ids="" b
+  if [[ -n "$build_root" ]]; then
+    while IFS= read -r b; do
+      [[ "$(dirname "$b")" == "$build_root" ]] && ids+=" $(basename "$b" _build) "
+    done < <(builds)
+  fi
+  for a in "$game"/*.app ${ids:+"$build_root"/*.app}; do
     [[ -x "$a/Contents/MacOS/dmhost" && -x "$a/Contents/MacOS/nxnative" ]] || continue
+    if [[ "$(dirname "$a")" != "$game" && "$ids" != *" $(plist "$a" DMTitleID) "* ]]; then continue; fi
     [[ -z "$best" || "$a" -nt "$best" ]] && best="$a"
   done
   echo "$best"
@@ -462,11 +542,11 @@ extracted_game() {
   if [[ -n "$f" ]]; then
     b="$(dirname "$f")"
   else
-    for f in "$game"/*_build; do
+    while IFS= read -r f; do
       [[ -d "$f/extract" ]] || continue
       [[ -z "$b" ]] || return 1   # two of them: no telling which
       b="$f"
-    done
+    done < <(builds)
   fi
   [[ -n "$b" && -d "$b/extract" ]] || return 1
   # nxnative's scan_existing_build stops on a version folder without its code or image
@@ -606,12 +686,11 @@ elif update_nxnative; then
     git -C "$repo" --no-pager log --no-decorate --format='  %C(yellow)%h%C(reset) %s %C(dim)(%an, %ar)%C(reset)' -n 30 "$before..HEAD"
     if (( count > 30 )); then say "  … and $(( count - 30 )) older"; fi
     # the ones for this game's profile, which a long list can bury
-    for b in "$game"/*_build; do
-      [[ -d "$b" ]] || continue
+    while IFS= read -r b; do
       ours="$(git -C "$repo" --no-pager log --no-decorate --no-merges --format='  %C(yellow)%h%C(reset) %s' "$before..HEAD" -- "dm/games/$(basename "$b" _build)")"
       if [[ -n "$ours" ]]; then say "for this game:"; echo "$ours"; fi
       break
-    done
+    done < <(builds)
   fi
 else
   warn "nxplay: could not update $repo, going on with the current code"
@@ -664,12 +743,13 @@ fi
 # The IPA, the Mac app and a device install build in the same work folder as the Mac build and rewrite files its
 # launcher runs (the patched game code, the shader tables): a kept build would play against them
 if [[ $ipa -eq 1 || $mac_app -eq 1 || -n "$device" ]]; then
-  for f in "$game"/*_build/keep; do
+  while IFS= read -r f; do
+    f="$f/keep"
     if [[ -f "$f" ]]; then
       warn "nxplay: this game's build is kept (NX Play's Keep This Build), and this build would rewrite files it runs; unkeep it first (rm '$f')"
       exit 1
     fi
-  done
+  done < <(builds)
 fi
 
 # A packed app's icon is the game's own, from its control data; a game packed from a NUP may have none, and its app
@@ -683,15 +763,14 @@ eshop_icon() {
   icon=()
   for a in "$@"; do [[ "$a" == --icon || "$a" == --icon=* || "$a" == --fallback-icon* ]] && return 0; done
   grep -q -e '--fallback-icon' "$repo/scripts/build_ipa_from_nsp.py" 2> /dev/null && fallback=1
-  for b in "$game"/*_build; do
-    [[ -d "$b" ]] || continue
+  while IFS= read -r b; do
     eshop="$HOME/Library/Caches/com.varyform.nxplay/Banners/icons/$(basename "$b" _build).jpg"
     [[ -s "$eshop" ]] || continue
     if (( fallback )); then icon=(--fallback-icon "$eshop"); continue; fi
     [[ -d "$b/extract" ]] || continue
     own="$(find "$b/extract" -maxdepth 2 -name icon.jpg -print -quit 2>/dev/null)"
     if [[ -z "$own" ]]; then icon=(--icon "$eshop"); fi
-  done
+  done < <(builds)
 }
 
 # A shader cache in SQLite's WAL mode can't be opened on a network volume (SMB, as File Sharing or a NAS shares a
@@ -702,8 +781,7 @@ eshop_icon() {
 # on the local disk turns WAL on again, which is right there.
 network_caches() {
   local b db
-  for b in "$game"/*_build; do
-    [[ -d "$b" ]] || continue
+  while IFS= read -r b; do
     case "$(df -P "$b" 2> /dev/null | awk 'NR == 2 { print $1 }')" in //* | *:/*) ;; *) continue ;; esac
     while IFS= read -r -d '' db; do
       # an SQLite file whose header's byte 18 is 2: WAL
@@ -715,7 +793,7 @@ network_caches() {
         warn "nxplay: could not switch ${db#"$b"/} from WAL to the rollback journal; the shader step may not open it"
       fi
     done < <(find "$b/shader" -maxdepth 2 -name '*.db' -print0 2> /dev/null)   # cas.db, in shader/cache
-  done
+  done < <(builds)
 }
 network_caches
 
@@ -874,7 +952,7 @@ PY
 ipa_game_files() {
   local image="$1" b
   if (( !without_game_files )); then
-    for b in "$game"/*_build; do rm -f "$b/ipa-game-files"; done
+    while IFS= read -r b; do rm -f "$b/ipa-game-files"; done < <(builds)
     return 0
   fi
   printf '%s\n' "$image" > "${image%/extract/*}/ipa-game-files"
@@ -987,9 +1065,16 @@ if [[ $ipa -eq 1 ]]; then
   sign_work=""
   trap 'rm -f "$ipa_out" "$ipa_t0"; [[ -n "$sign_work" ]] && { security delete-keychain "$sign_work/sign.keychain-db" 2> /dev/null; rm -rf "$sign_work"; }' EXIT
   play_shaders_note
-  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$ipa_out"
+  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${place[@]+"${place[@]}"} ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$ipa_out"
   status="${PIPESTATUS[0]}"
+  claim_build "$ipa_out"
   (( status == 0 )) || exit "$status"
+  # nxnative writes the IPA beside the build: in the build folder its name doesn't say whose it is, so the build
+  # names it (nxplay-ipa), for NX Play
+  ipa_home="$game"
+  [[ -n "$claimed" ]] && ipa_home="$build_root"
+  ipa_file="$(find "$ipa_home" -maxdepth 1 -iname '*.ipa' -newer "$ipa_t0" -print -quit)"
+  if [[ -n "$claimed" && -n "$ipa_file" ]]; then printf '%s\n' "$ipa_file" > "$claimed/nxplay-ipa"; fi
   image=""
   if (( without_game_files )); then
     image="$(game_files_image "$ipa_out")"
@@ -1001,8 +1086,7 @@ if [[ $ipa -eq 1 ]]; then
   ipa_game_files "$image"
   [[ -n "$sign_p12" ]] || exit 0
 
-  ipa_file="$(find "$game" -maxdepth 1 -iname '*.ipa' -newer "$ipa_t0" -print -quit)"
-  [[ -n "$ipa_file" ]] || { warn "nxplay: the build left no new IPA in $game to sign"; exit 1; }
+  [[ -n "$ipa_file" ]] || { warn "nxplay: the build left no new IPA in $ipa_home to sign"; exit 1; }
   stages_total=1
   if [[ -n "$install_on" ]]; then stages_total=$(( without_game_files ? 4 : 3 )); fi
   stage 1 "sign"
@@ -1038,7 +1122,7 @@ pack_app() {
   out="$(mktemp -t nxplay-macapp)"
   eshop_icon "$@"
   play_shaders_note
-  pack() { (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" --platform mac-app ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} "$@") 2>&1 | tee "$out"; return "${PIPESTATUS[0]}"; }
+  pack() { (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${place[@]+"${place[@]}"} --platform mac-app ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} "$@") 2>&1 | tee "$out"; return "${PIPESTATUS[0]}"; }
   if ! pack "$@"; then
     # a game whose shader pairs leave no pipeline base (ANIMAL WELL) stops pso_offline.py with an error instead of
     # "no archive": pack the app without one (--gpu none); it builds what it needs on its first start
@@ -1049,12 +1133,13 @@ pack_app() {
       status=1
     fi
   fi
+  claim_build "$out"
   rm -f "$out"
   (( status == 0 )) || return 1
   app="$(find_app)"
   [[ -n "$app" ]] || return 0
-  build="$game/$(plist "$app" DMTitleID)_build"
-  [[ -d "$build" ]] || return 0
+  build="$(builds | grep "/$(plist "$app" DMTitleID)_build\$" | tail -1 || true)"
+  [[ -n "$build" && -d "$build" ]] || return 0
   git -C "$repo" rev-parse 'HEAD^{tree}' > "$build/app.tree" 2> /dev/null || true
   record_patches "$build/app.patches"
   share_save "$app" "$build"
@@ -1075,8 +1160,9 @@ if [[ -n "$device" ]]; then
   prepare_out="$(mktemp -t nxplay-xcode)"
   trap 'rm -f "$prepare_out"' EXIT
   play_shaders_note
-  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" --prepare-xcode ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$prepare_out"
+  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${place[@]+"${place[@]}"} --prepare-xcode ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$prepare_out"
   status="${PIPESTATUS[0]}"
+  claim_build "$prepare_out"
   (( status == 0 )) || exit "$status"
   image=""
   if (( without_game_files )); then
@@ -1089,10 +1175,11 @@ if [[ -n "$device" ]]; then
   fi
 
   project=""
-  for p in "$game"/*_build/xcode/DmIOS.xcodeproj; do
+  while IFS= read -r p; do
+    p="$p/xcode/DmIOS.xcodeproj"
     [[ -d "$p" ]] && [[ -z "$project" || "$p" -nt "$project" ]] && project="$p"
-  done
-  if [[ -z "$project" ]]; then warn "nxplay: --prepare-xcode left no Xcode project in $game"; exit 1; fi
+  done < <(builds)
+  if [[ -z "$project" ]]; then warn "nxplay: --prepare-xcode left no Xcode project in this game's build"; exit 1; fi
   build="$(dirname "$(dirname "$project")")"
   schemes=("$project"/xcshareddata/xcschemes/*.xcscheme)   # one per game project: "<game name> (<title ID>)"
   scheme="$(basename "${schemes[0]}" .xcscheme)"
@@ -1485,7 +1572,8 @@ fi
 build_t0=$SECONDS
 play_shaders_note
 
-(cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" --platform mac ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} "$@") | tee "$log"
+(cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${place[@]+"${place[@]}"} --platform mac ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} "$@") | tee "$log"
+claim_build "$log"
 
 # The run command is the message after "done: the game runs on the Mac with this command": a say event's msg in
 # JSON, else the next line, without the bar's carriage-return redraws in front of it

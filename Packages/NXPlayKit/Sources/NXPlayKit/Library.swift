@@ -32,6 +32,7 @@ public final class Library {
         static let gameSortAscending = "gameSortAscending"
         static let fullScreenGames = "fullScreenGames"
         static let saveBackup = "saveBackupRepository"
+        static let buildRoot = "buildRoot"
         static let allowOtherMetal = "allowOtherMetal"
         static let lookUpIssues = "lookUpNXNativeIssues"
         static let contributesPrewarmLists = "contributePrewarmLists"
@@ -77,6 +78,9 @@ public final class Library {
     }
     public var nxnativePath: String { didSet { defaults.set(nxnativePath, forKey: Keys.nxnative) } }
     public var keysPath: String { didSet { defaults.set(keysPath, forKey: Keys.keys) } }
+    /// A folder of this Mac's own for new builds (nxplay's NXPLAY_BUILD_ROOT, Library+BuildRoot.swift); empty puts them
+    /// in the game folder, as before.
+    public var buildRootPath: String { didSet { defaults.set(buildRootPath, forKey: Keys.buildRoot) } }
     /// A clone of the player's private repository that saves are backed up to while games play; empty for none.
     public var saveBackupPath: String {
         didSet { defaults.set(saveBackupPath, forKey: Keys.saveBackup) }
@@ -373,6 +377,7 @@ public final class Library {
         nxnativePath = defaults.string(forKey: Keys.nxnative) ?? AppHome.defaultNXNative
         keysPath = defaults.string(forKey: Keys.keys) ?? NSHomeDirectory() + "/.switch/prod.keys"
         saveBackupPath = defaults.string(forKey: Keys.saveBackup) ?? ""
+        buildRootPath = defaults.string(forKey: Keys.buildRoot) ?? ""
         cloudSaves = defaults.string(forKey: Keys.cloudSaves) ?? ""
         controllerPlayers =
             defaults.string(forKey: Keys.controllerPlayers).flatMap(
@@ -487,7 +492,7 @@ public final class Library {
     /// Reads the games from the disk now; coming back to the app does it in the background (refreshInBackground).
     public func refresh() {
         diskGeneration += 1
-        apply(LibraryDisk.read(roots: roots, repo: repoURL))
+        apply(LibraryDisk.read(roots: roots, repo: repoURL, buildRoot: buildRoot))
     }
 
     var repoURL: URL {
@@ -1092,6 +1097,7 @@ public final class Library {
         // turned off, an iPhone app is built without the inbox's address, so it never sends; a Mac app's play sets
         // the app's own switch (and an update's repack keeps the address, for when it's turned on again)
         environment["NXPLAY_PREWARM_UPLOAD"] = contributesPrewarmLists ? "1" : "0"
+        environment["NXPLAY_BUILD_ROOT"] = buildRoot?.path
         // the mods' code patches go into every build: the Mac build, its app, an IPA and a device install
         environment["DM_EXEFS_PATCHES"] = exefsPatches(for: game)
         if !contributesPrewarmLists {
