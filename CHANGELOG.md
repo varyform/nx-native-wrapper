@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Changed
+
+- **Next Filter and Previous Filter** (View › Show) are ⌘] and ⌘[ now, in one hand's reach, instead of ⌃Tab and ⌃⇧Tab.
+
 ## 2.18.0 — 2026-12-06
 
 ### Added

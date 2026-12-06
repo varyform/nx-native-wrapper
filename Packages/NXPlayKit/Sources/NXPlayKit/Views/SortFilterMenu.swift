@@ -34,11 +34,11 @@ public struct SortFilterMenuItems: View {
             GameFilterItems(shortcuts: true)
             GameGenreItems()
             Divider()
-            // ⌃Tab, as tabs rotate in Safari and Finder
+            // ⌘] and ⌘[, as Safari's tabs (⇧⌘] there): one hand reaches them, where ⌃Tab took two
             Button("Next Filter") { library.rotateFilter() }
-                .keyboardShortcut(.tab, modifiers: .control)
+                .keyboardShortcut("]", modifiers: .command)
             Button("Previous Filter") { library.rotateFilter(forward: false) }
-                .keyboardShortcut(.tab, modifiers: [.control, .shift])
+                .keyboardShortcut("[", modifiers: .command)
         }
     }
 }
