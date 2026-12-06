@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.18.0 — 2026-12-06
+
 ### Added
 
 - **Build folder** in Settings › General: new builds go to a folder of their own, with their Mac apps and IPAs, instead of beside each game (nxnative's `--build-root`, from 2026-12-06). Games on a big, slow or shared drive build and play from a fast one. A game that already has a build keeps it where it is, until Game › Move Build to Build Folder (or Move Their Builds Here… under the setting, for them all) moves it there with its saves. Remove Game, Free Up Space (with the folder's drive in its bars) and save backups take what a game has there. While the folder's drive is disconnected, its games ask for it instead of building anew with an empty save; a second copy of a game builds beside its own files; a build a paired Mac asks for still goes into the shared game folder. Changing or clearing the setting keeps the old folder's builds playing, and offers to move them to the new folder or back beside their games. Free Up Space lists what no game has in the folder any more, and the library sees builds, apps and IPAs come and go there. Keep only the unpacked copy copies the unpacked file in from a build folder on another drive in the background, the game busy meanwhile.
