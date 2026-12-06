@@ -6,7 +6,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ### Added
 
-- **Build folder** in Settings › General: new builds go to a folder of their own, with their Mac apps and IPAs, instead of beside each game (nxnative's `--build-root`, from 2026-12-06). Games on a big, slow or shared drive build and play from a fast one. A game that already has a build keeps it where it is.
+- **Build folder** in Settings › General: new builds go to a folder of their own, with their Mac apps and IPAs, instead of beside each game (nxnative's `--build-root`, from 2026-12-06). Games on a big, slow or shared drive build and play from a fast one. A game that already has a build keeps it where it is. Remove Game, Free Up Space (with the folder's drive in its bars) and save backups take what a game has there.
 
 ### Changed
 

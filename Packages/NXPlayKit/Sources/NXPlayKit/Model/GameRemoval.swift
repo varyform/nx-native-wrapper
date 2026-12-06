@@ -2,7 +2,9 @@ import Foundation
 
 /// Game › Remove Game…: what removing a game deletes, and what stays. Only what NX Play and nxnative put in the game's
 /// folder goes: the game files (a dump's base, updates and dlc folders), the build, the survey, the IPAs and the Mac
-/// app; anything else the player keeps there (a mod, notes) stays, and the folder goes only once it is empty.
+/// app; anything else the player keeps there (a mod, notes) stays, and the folder goes only once it is empty. A build
+/// in the build folder (BuildRoot) goes the same way, with the Mac app and IPA beside it; with the saves kept, it keeps
+/// the file naming its game too, so the game finds them again when its files come back.
 ///
 /// The saves stay unless the player asks otherwise: in the build's `run/` (the save, the device save, their backups
 /// and cloud-sync record, and when it was last played), with the build's `cheats/` (cheat files the player imported
@@ -45,7 +47,13 @@ public struct GameRemoval: Sendable {
             let stem = name.split(separator: "_").first.map(String.init)?.uppercased()
             return stem == titleID && (name.hasSuffix("_build") || name.hasSuffix("_survey"))
         }
-        let builds = entries.filter { ours($0) && $0.lastPathComponent.hasSuffix("_build") }
+        // the game's own in the build folder: its build, and the Mac app and IPA beside it
+        let away = [game.buildFolder, game.macAppURL, game.ipaURL].compactMap(\.self).filter {
+            !Self.isInside($0, game.folder)
+        }
+        let builds =
+            entries.filter { ours($0) && $0.lastPathComponent.hasSuffix("_build") }
+            + away.filter { $0.lastPathComponent.hasSuffix("_build") }
         let saves = builds.flatMap { build in
             GameScanner.children(of: build.appending(path: "run", directoryHint: .isDirectory))
                 .filter {
@@ -56,7 +64,7 @@ public struct GameRemoval: Sendable {
         self.saves = saves
         // what's ours goes whole, but a build whose saves stay: everything in it except them. A build folder linked
         // from another volume goes with what's in it, not the link alone, which would leave the whole build there.
-        let whole = entries.filter { ours($0) && (removesSaves || !builds.contains($0)) }.flatMap {
+        let whole = (entries.filter(ours) + away).filter { removesSaves || !builds.contains($0) }.flatMap {
             builds.contains($0) && GameScanner.isSymbolicLink($0) ? GameScanner.children(of: $0) + [$0] : [$0]
         }
         let partial =
@@ -65,6 +73,7 @@ public struct GameRemoval: Sendable {
             : builds.flatMap { build in
                 GameScanner.children(of: build).filter {
                     !GameScanner.savedData.contains($0.lastPathComponent)
+                        && $0.lastPathComponent != BuildRoot.gameLink
                 }
                     + GameScanner.children(
                         of: build.appending(path: "run", directoryHint: .isDirectory)
@@ -77,6 +86,12 @@ public struct GameRemoval: Sendable {
                 path: "Library/Application Support/nxnative/\($0)", directoryHint: .isDirectory)
         }
         appData = data.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+    }
+
+    /// Whether a file is in the game's folder, however either is spelled.
+    static func isInside(_ url: URL, _ folder: URL) -> Bool {
+        url.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath().path
+            == folder.standardizedFileURL.resolvingSymlinksInPath().path
     }
 
     private var deleted: [URL] { items + (removesSaves ? appData.map { [$0] } ?? [] : []) }

@@ -31,7 +31,7 @@ import Testing
         try write(home.appending(path: "Library/Application Support/nxnative/\(id)/save/app.bin"))
     }
 
-    private func write(_ url: URL) throws {
+    func write(_ url: URL) throws {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data([1]).write(to: url)

@@ -41,7 +41,10 @@ public struct CleanupView: View {
                 guard !Task.isCancelled else { return }
             }
             // the Mac's own drive too: Xcode builds, install copies, Mac apps and Metal's leftovers are there
-            let files = cleanup.files, roots = library.roots + [FileManager.default.homeDirectoryForCurrentUser]
+            let files = cleanup.files
+            // and the build folder's (Library.buildRoot), before its builds are measured
+            let roots =
+                library.roots + [library.buildRoot, FileManager.default.homeDirectoryForCurrentUser].compactMap(\.self)
             let found = await Task.detached { Cleanup.volumes(of: files, also: roots) }.value
             guard !Task.isCancelled else { return }
             volumes = found

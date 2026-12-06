@@ -91,6 +91,11 @@ public enum CleanupScanner {
             files.append(big(obsolete, .obsolete))
         }
         files += list(game.folder, ["ipa"], .ipa)
+        // one beside its build in the build folder (BuildRoot)
+        if let ipa = game.ipaURL, !GameRemoval.isInside(ipa, game.folder) {
+            files.append(
+                CleanupFile(url: ipa, size: size(of: ipa), role: .ipa, blocked: blocked(.ipa, game, busy: busy)))
+        }
         if let xcode = game.buildFolder?.appending(
             path: "xcode-derived-data", directoryHint: .isDirectory),
             GameScanner.isDirectory(xcode)
@@ -100,7 +105,8 @@ public enum CleanupScanner {
         if let id = game.titleID {
             files += DeviceInstallCopies.apps(of: id, in: installCopies).map { big($0, .installCopies) }
         }
-        files += macApps(in: game.folder).map { big($0, .macApp) }
+        let away = game.macAppURL.flatMap { GameRemoval.isInside($0, game.folder) ? nil : $0 }
+        files += (macApps(in: game.folder) + (away.map { [$0] } ?? [])).map { big($0, .macApp) }
         return files
     }
 

@@ -54,10 +54,11 @@ final class SaveBackup {
         return (words + [id]).joined(separator: "-")
     }
 
-    /// `<title ID>_build/run/save`, the Mac host's save (DM_SAVE), once it exists.
+    /// `<title ID>_build/run/save`, the Mac host's save (DM_SAVE), once it exists: the game's build first, which may
+    /// be in the build folder (BuildRoot), then any beside the game.
     nonisolated static func saveFolder(of game: Game) -> URL? {
-        GameScanner.children(of: game.folder)
-            .filter(GameScanner.isBuildFolder)
+        ([game.buildFolder].compactMap(\.self)
+            + GameScanner.children(of: game.folder).filter(GameScanner.isBuildFolder))
             .map { $0.appending(path: "run/save", directoryHint: .isDirectory) }
             .first { GameScanner.isDirectory($0) }
     }
