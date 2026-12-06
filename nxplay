@@ -1198,8 +1198,10 @@ push_game_files() {
 }
 
 # Signs the IPA with a .p12 certificate and its provisioning profile (issue #31), as sideloading tools do, instead of
-# an Apple account through Xcode: the profile goes into the app as embedded.mobileprovision, its entitlements are the
-# app's, and the bundle ID is the profile's (a wildcard profile keeps the app's own under its pattern). The certificate
+# an Apple account through Xcode: the profile goes into the app as embedded.mobileprovision and its entitlements are the
+# app's. The app keeps a bundle ID of its own, so each game is an app of its own on the device: a wildcard profile's
+# under its pattern; with a profile for one App ID, the game's own beside the profile's application-identifier, as
+# zsign (Feather) signs, where taking the profile's ID made every game replace the one before (issue #44). The certificate
 # goes into a keychain of its own for the signing and is deleted with it; NXPLAY_P12_PASSWORD is its password. The work
 # folder is beside the IPA, on its volume. Sets signed_app (the signed app, for --install-on) and signed_bundle.
 sign_ipa() {
@@ -1231,10 +1233,6 @@ sign_ipa() {
   if [[ "$pattern" == *'*' ]]; then
     [[ "$bundle" == "${pattern%'*'}"* ]] || bundle="${pattern%'*'}$bundle"
     /usr/libexec/PlistBuddy -c "Set :application-identifier $team.$bundle" "$entitlements"
-  else
-    # the profile signs this one app ID alone: every game signed with it is the same app to the device (issue #44)
-    bundle="$pattern"
-    warn "nxplay: the profile is for $bundle alone: on a device this game replaces any other signed with it; a profile of its own, or a wildcard one, keeps games apart"
   fi
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $bundle" "$signed_app/Info.plist"
   cp "$sign_profile" "$signed_app/embedded.mobileprovision"

@@ -173,11 +173,6 @@ private struct CertificateFields: View {
         }
         if let profile = packing.profile {
             note(profileSummary(profile), ok: !profile.isExpired)
-            if !profile.isWildcard {
-                note(
-                    "For one app only: every game signed with it installs as \(profile.appID), replacing the one before. Choose a profile of each game's own (NX Play keeps it for the game), or a wildcard one (an app ID of * or ending in .*).",
-                    ok: false)
-            }
         } else if !packing.profilePath.isEmpty {
             note("Not a provisioning profile NX Play can read.", ok: false)
         }

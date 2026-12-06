@@ -76,8 +76,7 @@ import Testing
         #expect(!next.withGameFiles && next.signing == .certificate && next.p12Path == "/nowhere/me.p12")
     }
 
-    /// A profile for one app ID signs every game as that app (issue #44): each game keeps the profile chosen for it,
-    /// and a game never signed yet starts from the last one.
+    /// Each game keeps the profile chosen for it (issue #44), and a game never signed yet starts from the last one.
     @Test func eachGameKeepsItsOwnProfile() throws {
         let suite = testDefaultsName()
         suites.append(suite)
@@ -94,10 +93,6 @@ import Testing
         #expect(Packing(game: zelda, toDevice: false, defaults: defaults).profilePath == "/p/zelda.mobileprovision")
         #expect(Packing(game: mario, toDevice: false, defaults: defaults).profilePath == "/p/mario.mobileprovision")
         #expect(Packing(game: kirby, toDevice: false, defaults: defaults).profilePath == "/p/mario.mobileprovision")
-
-        #expect(try #require(ProvisioningProfile.parse(plist: Self.profile(appID: "ABCDE12345.*"))).isWildcard)
-        #expect(try #require(ProvisioningProfile.parse(plist: Self.profile(appID: "ABCDE12345.com.example.*"))).isWildcard)
-        #expect(try !#require(ProvisioningProfile.parse(plist: Self.profile(appID: "ABCDE12345.com.example.game"))).isWildcard)
     }
 
     static func profile(appID: String, devices: [String]? = ["00008160-000925ee04c1400a"], expired: Bool = false)

@@ -2,8 +2,8 @@ import Foundation
 import Observation
 
 /// The Install & IPA window's choices for a game. The last ones are kept, so the next game starts from them; the
-/// certificate's password is kept in the keychain. The provisioning profile is kept for each game too: a profile for
-/// one app ID signs only that app, so a player with one such profile per game picks each game's once.
+/// certificate's password is kept in the keychain. The provisioning profile is kept for each game too, so a player
+/// with a profile per game (one for a single App ID each, issue #44) picks each game's once.
 @MainActor @Observable
 public final class Packing {
     enum Keys {
