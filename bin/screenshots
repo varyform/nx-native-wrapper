@@ -27,7 +27,8 @@ if [[ -n "$identity" ]]; then
 fi
 xcodebuild -project NXPlay.xcodeproj -scheme NXPlay -configuration Debug -destination "platform=macOS,arch=$(uname -m)" \
   -derivedDataPath build/screenshots -quiet build ${signing[@]+"${signing[@]}"}
-app="build/screenshots/Build/Products/Debug/NX Play.app/Contents/MacOS/NX Play"
+bundle="$PWD/build/screenshots/Build/Products/Debug/NX Play.app"
+app="$bundle/Contents/MacOS/NX Play"
 work="$PWD/build/screenshots/png"
 mkdir -p "$work" docs
 
@@ -45,6 +46,11 @@ for scene in "${scenes[@]}"; do
     echo "bin/screenshots: $scene: $window" >&2
     exit 1
   fi
+  # in front, as an active window: the app can't make itself frontmost while the terminal is (macOS's cooperative
+  # activation), and an inactive window has grey traffic lights and a dimmed toolbar. open brings the running app
+  # forward.
+  open -a "$bundle"
+  sleep 1
   screencapture -x -l "$window" "$work/$scene.png"
   kill "$pid" 2> /dev/null || true
   wait "$pid" 2> /dev/null || true
