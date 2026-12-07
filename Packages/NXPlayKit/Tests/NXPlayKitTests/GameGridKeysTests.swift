@@ -46,7 +46,7 @@ struct GameGridKeysTests {
     @Test func theColumnsMatchTheAdaptiveGrid() {
         #expect(GameGrid.columnCount(width: 100) == 1)
         #expect(GameGrid.columnCount(width: 180) == 1)
-        #expect(GameGrid.columnCount(width: 364) == 2)
-        #expect(GameGrid.columnCount(width: 363) == 1)
+        #expect(GameGrid.columnCount(width: 360) == 2)
+        #expect(GameGrid.columnCount(width: 359) == 1)
     }
 }

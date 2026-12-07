@@ -82,33 +82,49 @@ struct IconBadges: View {
     }
 }
 
-/// The card's badges over its artwork: nxnative's on the left, the build's on the right, as many of those as fit and
-/// a "+N" for the rest, so a game with everything never runs them off the artwork.
+/// The card's badges after its version, as coloured symbols: nxnative's first, then the build's, as many as fit and a
+/// "+N" for the rest.
 struct CardBadges: View {
     let game: Game
     @Environment(Library.self) private var library
 
     var body: some View {
-        let badges = GameBadges.icons(game, switch2: false)
-        HStack(alignment: .top, spacing: 4) {
-            ForEach(ProfileBadges.specs(game, library: library)) { IconBadge(spec: $0) }
-            Spacer(minLength: 0)
-            ViewThatFits(in: .horizontal) {
-                ForEach(Array((0...badges.count).reversed()), id: \.self) { shown in
-                    HStack(spacing: 4) {
-                        ForEach(badges.prefix(shown)) { IconBadge(spec: $0) }
-                        if shown < badges.count {
-                            let rest = badges.dropFirst(shown)
-                            IconBadge(
-                                spec: BadgeSpec(
-                                    text: "+\(rest.count)", color: .gray,
-                                    help: rest.map(\.text).joined(separator: ", ")))
-                        }
+        let badges = ProfileBadges.specs(game, library: library) + GameBadges.icons(game, switch2: false)
+        ViewThatFits(in: .horizontal) {
+            ForEach(Array((0...badges.count).reversed()), id: \.self) { shown in
+                HStack(spacing: 8) {
+                    ForEach(badges.prefix(shown)) { GlyphBadge(spec: $0) }
+                    if shown < badges.count {
+                        let rest = badges.dropFirst(shown)
+                        GlyphBadge(
+                            spec: BadgeSpec(
+                                text: "+\(rest.count)", color: .secondary,
+                                help: rest.map(\.text).joined(separator: ", ")))
                     }
-                    .fixedSize()
                 }
+                .fixedSize()
             }
         }
+    }
+}
+
+/// A badge as its symbol in its colour, or its text where it has none, with no shape of its own: the card's row is
+/// on the window's background, not over artwork.
+struct GlyphBadge: View {
+    let spec: BadgeSpec
+
+    var body: some View {
+        Group {
+            if let symbol = spec.symbol {
+                Image(systemName: symbol).accessibilityLabel(spec.text)
+            } else {
+                Text(spec.text)
+            }
+        }
+        .font(.callout.weight(.semibold))
+        .lineLimit(1)
+        .foregroundStyle(spec.color)
+        .help(spec.help)
     }
 }
 

@@ -8,13 +8,13 @@ struct GameGrid: View {
     /// artwork lines up with the section title (the highlight reaches into the margin, as in Photos), and the cards'
     /// spacing is what's left of the gap between two artworks.
     nonisolated static let margin = 20.0
-    nonisolated static let cardInset = 10.0
+    nonisolated static let cardInset = 8.0
     nonisolated static let artworkGap = 24.0
-    nonisolated static let cardWidth = 180.0
+    nonisolated static let cardWidth = 176.0
 
     private let columns = [
         GridItem(
-            .adaptive(minimum: cardWidth, maximum: 220), spacing: artworkGap - 2 * cardInset,
+            .adaptive(minimum: cardWidth, maximum: 216), spacing: artworkGap - 2 * cardInset,
             alignment: .top)
     ]
 
@@ -87,7 +87,7 @@ struct GameGrid: View {
                 }
             }
             .padding(.horizontal, Self.cardInset)
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
+            LazyVGrid(columns: columns, alignment: .leading, spacing: Self.artworkGap - 2 * Self.cardInset) {
                 ForEach(games) { game in
                     GameCard(
                         game: game, job: library.job(for: game),

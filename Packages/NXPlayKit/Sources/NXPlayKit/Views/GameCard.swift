@@ -7,45 +7,30 @@ struct GameCard: View {
     @Environment(Library.self) private var library
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
+            // the artwork on its own: the badges and the build's progress are under the name
             GameIcon(url: library.icon(for: game))
-                // under the badges, not around the card: a container's help hides theirs
                 .help(help)
-                .overlay(alignment: .top) { CardBadges(game: game).padding(6) }
-                // on the artwork, so a build doesn't make the card taller
-                .overlay(alignment: .bottom) {
-                    if let job, job.showsProgress {
-                        IconProgressBar(fraction: job.progressFraction)
-                    }
-                }
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(game.name)
-                    .font(.headline)
-                    .lineLimit(2, reservesSpace: true)
-                HStack(spacing: 4) {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    // a fact about the game, and the widest badge the artwork had: here at the end of its line
-                    if game.isSwitch2 {
-                        Spacer(minLength: 0)
-                        Text("Switch 2")
-                            .font(.caption.weight(.semibold))
-                            .lineLimit(1)
-                            .fixedSize()
-                            .foregroundStyle(.red)
-                            .help(GameBadges.switch2Help)
+                    .font(.title3.weight(.semibold))
+                    .lineLimit(1)
+                    .help(help)
+                // a build's bar in the subtitle's place, which keeps its height: the card doesn't grow or shrink as
+                // builds start and end
+                subtitleLine
+                    .opacity(progress == nil ? 1 : 0)
+                    .overlay {
+                        if let progress { CardProgressBar(fraction: progress).help(help) }
                     }
-                }
             }
-            .help(help)
+            // help on the name and the bar alone: a container's help hides the badges' own
             GameStatus(game: game, job: job)
         }
         .padding(GameGrid.cardInset)
         .background(
             RoundedRectangle(cornerRadius: 14).fill(
-                isSelected ? Color.accentColor.opacity(0.15) : .clear)
+                isSelected ? Color.accentColor.opacity(0.15) : Color.primary.opacity(0.05))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14).strokeBorder(
@@ -61,22 +46,47 @@ struct GameCard: View {
         job.flatMap { $0.showsProgress ? $0.progressText : nil } ?? game.folder.path
     }
 
-    private var subtitle: String {
-        let parts = [game.version.map { "v\($0)" }, game.titleID].compactMap(\.self)
-        return parts.isEmpty ? game.folder.lastPathComponent : parts.joined(separator: " · ")
+    private var progress: Double? {
+        job.flatMap { $0.showsProgress ? $0.progressFraction : nil }
+    }
+
+    /// The version and the game's badges: the title ID means little to a player, and the list and Get Info have it.
+    private var subtitleLine: some View {
+        HStack(spacing: 8) {
+            if let version = game.version {
+                Text("v\(version)")
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            CardBadges(game: game)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            // a fact about the game, at the end of its line
+            if game.isSwitch2 {
+                Text("Switch 2")
+                    .fontWeight(.semibold)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(.red)
+                    .help(GameBadges.switch2Help)
+            }
+        }
+        // a line's height without a version or badges too, so every card's name sits as high
+        .background(alignment: .leading) { Text(verbatim: " ").hidden() }
+        .font(.callout)
     }
 }
 
-/// Title first, then the state badge and the action under it.
+/// Under the name: the state, and the action at the end.
 private struct GameStatus: View {
     let game: Game
     let job: Job?
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             GameBadge(game: game, job: job)
-            Spacer(minLength: 4)
-            GameActionButton(game: game, job: job)
+            Spacer(minLength: 0)
+            GameActionButton(game: game, job: job, compact: true)
         }
         .controlSize(.small)
     }
@@ -141,53 +151,80 @@ struct GameBadge: View {
 struct GameActionButton: View {
     let game: Game
     let job: Job?
+    /// The card's: Extract as its icon alone, beside the state that already says the game isn't extracted.
+    var compact = false
     @Environment(Library.self) private var library
 
     var body: some View {
         if let job, job.status.isActive {
-            Button(job.kind == .play && !job.isBuilding ? "Stop" : "Cancel", role: .cancel) {
+            let stops = job.kind == .play && !job.isBuilding
+            // with an icon, so a tight card shows it alone instead of cutting the title short
+            compactButton(stops ? "Stop" : "Cancel", systemImage: stops ? "stop.fill" : "xmark", role: .cancel) {
                 job.cancel()
             }
         } else if game.isExtracted {
             compactButton("Play", systemImage: "play.fill") { library.play(game) }
                 .buttonStyle(.borderedProminent)
         } else {
-            compactButton("Extract", systemImage: "square.and.arrow.down") { library.extract(game) }
-                .disabled(!game.canExtract)
+            Group {
+                if compact {
+                    Button { library.extract(game) } label: {
+                        IconLabel(title: "Extract", systemImage: "square.and.arrow.down")
+                    }
+                    .help("Extract")
+                } else {
+                    compactButton("Extract", systemImage: "square.and.arrow.down") { library.extract(game) }
+                }
+            }
+            .disabled(!game.canExtract)
         }
     }
 
     /// Title and icon, or the icon alone when there's no room for the title.
     private func compactButton(
-        _ title: LocalizedStringKey, systemImage: String, action: @escaping () -> Void
+        _ title: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil, action: @escaping () -> Void
     ) -> some View {
         ViewThatFits(in: .horizontal) {
-            Button(title, systemImage: systemImage, action: action)
+            Button(title, systemImage: systemImage, role: role, action: action)
                 .labelStyle(.titleAndIcon)
-            Button(title, systemImage: systemImage, action: action)
-                .labelStyle(.iconOnly)
+            Button(role: role, action: action) { IconLabel(title: title, systemImage: systemImage) }
                 .help(Text(title))
         }
     }
 }
 
-/// A thin bar along the bottom of a game's artwork, inside its rounded corners, on a dark track that reads over any art.
-struct IconProgressBar: View {
+/// A button's icon alone, at the height its title gives it: a button that drops its title for want of room keeps its
+/// height, beside a state pill and the cards around it.
+private struct IconLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Image(systemName: systemImage)
+            Text(title).lineLimit(1).frame(width: 0).hidden()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+    }
+}
+
+/// A build's progress under the game's name, in the subtitle's place.
+struct CardProgressBar: View {
     let fraction: Double
 
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
-                Capsule().fill(.black.opacity(0.55))
+                Capsule().fill(.quaternary)
                 Capsule().fill(Color.accentColor)
-                    .frame(width: max(6, geometry.size.width * min(max(fraction, 0), 1)))
+                    .frame(width: max(4, geometry.size.width * min(max(fraction, 0), 1)))
                     .animation(.easeOut(duration: 0.3), value: fraction)
             }
         }
         .frame(height: 6)
-        .padding(.horizontal, 10)
-        .padding(.bottom, 10)
-        .shadow(color: .black.opacity(0.4), radius: 2)
+        // on the middle of the version's digits, not of the line's box, whose descender space sat it high
+        .offset(y: 1)
         .accessibilityElement()
         .accessibilityLabel("Build progress")
         .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
