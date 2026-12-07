@@ -8,6 +8,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 - **Next Filter and Previous Filter** (View › Show) are ⌘] and ⌘[ now, in one hand's reach, instead of ⌃Tab and ⌃⇧Tab.
 - **Console Mode** shows only the games the main window's filter and genre show.
+- **Console Mode follows Buttons by letter**, nxnative's new game setting, when it's on in Settings › Games: an Xbox or PlayStation controller's A is the button marked A there too, and the hints show it.
 
 ### Fixed
 

@@ -59,6 +59,10 @@ extension Library {
     /// of in the order it connected. Shown with the Players setting it changes, not among the other game settings.
     static let pressToJoin = "DM_PAD_PRESS_TO_JOIN"
 
+    /// nxnative's Buttons by letter (from 2026-12-07 on): an Xbox or PlayStation pad's buttons go by their letters, as
+    /// Console Mode's do then too.
+    nonisolated static let padLetters = "DM_PAD_LETTERS"
+
     /// nxnative's Pause when the game window loses focus (from 2026-12-05 on). A play from NX Play with controllers
     /// working in the background passes DM_FOCUS_KEEP=1, which the host lets win over it.
     static let pauseOnFocusLoss = "DM_PAUSE_ON_FOCUS_LOSS"

@@ -1,3 +1,4 @@
+import Foundation
 import GameController
 import Testing
 
@@ -30,6 +31,26 @@ import Testing
         #expect(!Gamepad.usesLabels(category: GCProductCategoryXboxOne))
         #expect(!Gamepad.usesLabels(category: GCProductCategoryDualSense))
         #expect(!Gamepad.usesLabels(category: GCProductCategoryHID))
+    }
+
+    /// nxnative's Buttons by letter (DM_PAD_LETTERS): any pad goes by its names, a Nintendo pad as before.
+    @Test func buttonsByLetterNameEveryPadsButtons() {
+        #expect(!Gamepad.goesByName(category: GCProductCategoryXboxOne, letters: false))
+        #expect(Gamepad.goesByName(category: GCProductCategoryXboxOne, letters: true))
+        #expect(Gamepad.goesByName(category: GCProductCategoryDualSense, letters: true))
+        #expect(Gamepad.goesByName(category: "Switch Pro Controller", letters: false))
+        #expect(Gamepad.goesByName(category: "Switch Pro Controller", letters: true))
+    }
+
+    @MainActor @Test func theGlobalSettingReachesTheGamepad() {
+        let suite = testDefaultsName()
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let library = Library(defaults: UserDefaults(suiteName: suite)!, isScreenshot: true)
+        #expect(!library.gamepad.letters)
+        library.setGlobal("1", for: Library.padLetters)
+        #expect(library.gamepad.letters)
+        library.setGlobal(nil, for: Library.padLetters)
+        #expect(!library.gamepad.letters)
     }
 
     @Test func keepsAControllersOwnName() {

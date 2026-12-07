@@ -113,11 +113,16 @@ public final class Library {
     private func applyControllerPlayers() {
         gamepad.merged = controllerPlayers == .merged
         gamepad.keyboardOwnPlayer = controllerPlayers == .keyboardOwn
+        // Console Mode's A is the game's A: each game may have its own, Console Mode follows the global one
+        gamepad.letters = globalChoices[Self.padLetters] == "1"
     }
     /// Settings › Games: the values every game gets unless it has its own, by variable (DM_LANG, DM_FULLSCREEN, …);
     /// a missing one is each game's tested default (Library+GameSettings.swift).
     public internal(set) var globalChoices: [String: String] {
-        didSet { defaults.set(globalChoices, forKey: Keys.globalSettings) }
+        didSet {
+            defaults.set(globalChoices, forKey: Keys.globalSettings)
+            applyControllerPlayers()
+        }
     }
     /// Each game's settings list (nxplay's nxplay-settings.json), read with the games.
     public internal(set) var settingsLists: [Game.ID: LauncherSettings] = [:]

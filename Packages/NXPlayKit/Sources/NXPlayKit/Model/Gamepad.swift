@@ -4,7 +4,7 @@ import Observation
 
 /// The game controllers as a remote for NX Play: the D-pad or left stick moves the selection (repeating while held),
 /// A plays, B backs out, Y shows a waiting update, Menu toggles Console Mode. A, B and Y are the Switch's, as the games
-/// take them (faceButtons): on an Xbox or PlayStation pad, A is the right button. Every connected controller drives it, each with its own held
+/// take them (faceButtons): on an Xbox or PlayStation pad, A is the right button, or the one marked A with Buttons by letter. Every connected controller drives it, each with its own held
 /// direction. Any controller GameController knows works: Joy-Con, Pro Controller, Xbox, DualShock / DualSense, 8BitDo.
 /// macOS gives controller input only to the frontmost app, so a running game's input never reaches NX Play.
 ///
@@ -37,6 +37,8 @@ public final class Gamepad {
     public var merged = false { didSet { lightPlayers() } }
     /// nxnative's DM_KBD_PLAYER=own: the keyboard is player 1 on its own, the controllers from player 2 on.
     public var keyboardOwnPlayer = false { didSet { lightPlayers() } }
+    /// nxnative's DM_PAD_LETTERS (Buttons by letter): an Xbox or PlayStation pad's A is the one marked A, as in a game.
+    public var letters = false { didSet { if letters != oldValue { controllers.forEach(attach) } } }
     var onCommand: ((Command) -> Void)?
 
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
@@ -139,12 +141,18 @@ public final class Gamepad {
         category == "Switch Pro Controller" || category.contains("Joy-Con")
     }
 
+    /// Whether the pad's A, B and Y are GameController's buttonA, buttonB and buttonY: a Nintendo pad's always, any
+    /// other's with Buttons by letter (dm/host/pad_apple.h), where an Xbox pad's bottom button marked A is A.
+    nonisolated static func goesByName(category: String, letters: Bool) -> Bool {
+        letters || usesLabels(category: category)
+    }
+
     /// The pad's buttons for the Switch's A, B and Y.
-    static func faceButtons(of pad: GCExtendedGamepad) -> (
+    func faceButtons(of pad: GCExtendedGamepad) -> (
         a: GCControllerButtonInput, b: GCControllerButtonInput, y: GCControllerButtonInput
     ) {
-        let labelled = pad.controller.map { usesLabels(category: $0.productCategory) } ?? false
-        return labelled
+        let byName = Self.goesByName(category: pad.controller?.productCategory ?? "", letters: letters)
+        return byName
             ? (pad.buttonA, pad.buttonB, pad.buttonY) : (pad.buttonB, pad.buttonA, pad.buttonX)
     }
 
@@ -161,7 +169,7 @@ public final class Gamepad {
             }
         }
         guard let pad = (current ?? controllers.first)?.extendedGamepad else { return nil }
-        let face = Self.faceButtons(of: pad)
+        let face = faceButtons(of: pad)
         return switch command {
         case .confirm: face.a.sfSymbolsName
         case .back: face.b.sfSymbolsName
@@ -217,7 +225,9 @@ public final class Gamepad {
                 }
             }
         }
-        let face = Self.faceButtons(of: pad)
+        // attached again when Buttons by letter changes: the buttons that had a command before let go of it
+        for button in [pad.buttonA, pad.buttonB, pad.buttonX, pad.buttonY] { button.pressedChangedHandler = nil }
+        let face = faceButtons(of: pad)
         face.a.pressedChangedHandler = press(.confirm)
         face.b.pressedChangedHandler = press(.back)
         face.y.pressedChangedHandler = press(.info)
