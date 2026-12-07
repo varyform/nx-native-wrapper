@@ -8,6 +8,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 - **The library's cards are redesigned**: the artwork on its own and a background behind each card; the badges follow the version in place of the title ID, which the list and Get Info still show; a build's progress takes the version's line; Cancel and Stop have icons and keep their height when a narrow card shows the icon alone. A row holds as many games as before.
 
+### Fixed
+
+- **Free Up Space's drive bars fill in with colour while it measures**, as System Settings' do, instead of staying grey until the end.
+
 ## 2.19.0 — 2026-12-07
 
 ### Changed

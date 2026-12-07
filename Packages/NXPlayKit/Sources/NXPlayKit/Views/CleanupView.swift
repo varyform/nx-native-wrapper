@@ -9,9 +9,9 @@ public struct CleanupView: View {
     @State private var cleanup = Cleanup(
         cache: SizeCache(), installCopies: DeviceInstallCopies.folder, metalState: MetalLeftovers.folder)
     @State private var volumes: [CleanupVolume] = []
-    @State private var volumesAt = Date.distantPast
-    /// The files the bars were last worked out for: the bars lag the sizes while each file's volume is looked up.
-    @State private var volumesFiles: [CleanupFile] = []
+    /// The files the bars were last worked out for, nil before the first time: the bars lag the sizes while each
+    /// file's volume is looked up.
+    @State private var volumesFiles: [CleanupFile]?
 
     public init() {}
 
@@ -39,25 +39,24 @@ public struct CleanupView: View {
                 of: cleanup.phase == .scanning || cleanup.isMeasuring || volumesFiles != cleanup.files, initial: true
             ) { Screenshots.measuring = $1 }
         #endif
-        // which volume each file is on asks the file system: off the main thread, as the sizes come in
-        .task(id: cleanup.files) {
-            // sizes come in by the dozen a second while the scan measures: the bars follow at most every 0.4 s, so
-            // they fill in as it goes (waiting for a pause left them grey until the end, as sizes never pause)
-            let wait = 0.4 - Date.now.timeIntervalSince(volumesAt)
-            if wait > 0 {
-                try? await Task.sleep(for: .seconds(wait))
-                guard !Task.isCancelled else { return }
+        // which volume each file is on asks the file system: off the main thread, as the sizes come in. The bars
+        // follow at most every 0.4 s, so they fill in as the scan measures, as System Settings' do. A task restarted
+        // for each new size threw away the lookup still running, which a few thousand files outlast, and left the
+        // bars grey until the end.
+        .task {
+            while !Task.isCancelled {
+                let files = cleanup.files
+                if files != volumesFiles {
+                    // the Mac's own drive too: Xcode builds, install copies, Mac apps and Metal's leftovers are
+                    // there; and the build folder's (Library.buildRoot), before its builds are measured
+                    let roots =
+                        library.roots
+                        + [library.buildRoot, FileManager.default.homeDirectoryForCurrentUser].compactMap(\.self)
+                    volumes = await Task.detached { Cleanup.volumes(of: files, also: roots) }.value
+                    volumesFiles = files
+                }
+                try? await Task.sleep(for: .seconds(0.4))
             }
-            // the Mac's own drive too: Xcode builds, install copies, Mac apps and Metal's leftovers are there
-            let files = cleanup.files
-            // and the build folder's (Library.buildRoot), before its builds are measured
-            let roots =
-                library.roots + [library.buildRoot, FileManager.default.homeDirectoryForCurrentUser].compactMap(\.self)
-            let found = await Task.detached { Cleanup.volumes(of: files, also: roots) }.value
-            guard !Task.isCancelled else { return }
-            volumes = found
-            volumesAt = .now
-            volumesFiles = files
         }
         // the main window refreshes the library when the app comes back to the front: a game added or gone
         // rescans here through that, and coming back costs no second refresh and no measuring everything again
