@@ -24,9 +24,13 @@ struct GameIcon: View {
                         .interpolation(.high)
                         .scaledToFill()
                 } else if url == nil || loaded != nil {
-                    Image(systemName: "gamecontroller")
-                        .font(.system(size: 40))
-                        .foregroundStyle(.secondary)
+                    // a quarter of the artwork's width: a fixed 40 pt overflowed the Builds list's small icon
+                    GeometryReader { geometry in
+                        Image(systemName: "gamecontroller")
+                            .font(.system(size: geometry.size.width / 4))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 10))

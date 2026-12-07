@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Fixed
+
+- **A game without artwork fits its icon in the Builds list**: the controller placeholder no longer spills over it.
+
 ## 2.19.1 — 2026-12-07
 
 ### Changed
