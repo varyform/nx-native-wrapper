@@ -37,7 +37,8 @@ for scene in "${scenes[@]}"; do
   "$app" -NXPlayScreenshot "$scene" -NXPlayScreenshotRoot "$root" -NXPlayScreenshotReady "$ready" \
     -NXPlayScreenshotGame "${NXPLAY_SCREENSHOT_GAME:-}" -ApplePersistenceIgnoreState YES > "$work/$scene.log" 2>&1 &
   pid=$!
-  for _ in $(seq 150); do [[ -s "$ready" ]] && break; sleep 0.2; done
+  # Free Up Space waits until it has measured the drives, a few minutes for a big one
+  for _ in $(seq 1800); do [[ -s "$ready" ]] && break; sleep 0.2; done
   window="$(cat "$ready" 2>/dev/null || echo "error: the app did not get ready (log: $work/$scene.log)")"
   if [[ ! "$window" =~ ^[0-9]+$ ]]; then
     kill "$pid" 2> /dev/null || true

@@ -31,6 +31,8 @@
         var game: String? = nil
 
         static let windowSize = NSSize(width: 1040, height: 780)
+        /// Free Up Space still measuring (CleanupView): its drives' bars are grey until it's done.
+        static var measuring = true
         static let team = AppleTeam(id: "ABCDE12345", name: "Example Team", isFree: false)
         static let devices = [
             Device(
@@ -294,7 +296,7 @@
             // layout, icons, the sheet's animation; full screen and Free Up Space's measuring take longer
             try? await Task.sleep(
                 for: .seconds(
-                    scene == .freeUpSpace ? 10 : scene == .console || scene == .consoleDetails ? 4 : 1.5
+                    scene == .freeUpSpace ? 3 : scene == .console || scene == .consoleDetails ? 4 : 1.5
                 ))
             let target =
                 ownWindow
@@ -302,6 +304,15 @@
                     $0.isVisible && $0 !== main && $0.sheetParent == nil && $0.level == .normal
                 }
                 : main
+            // a fixed wait was over before a big drive was measured, which left its bars grey
+            if scene == .freeUpSpace {
+                var waited = 0
+                while Self.measuring, waited < 600 {
+                    try? await Task.sleep(for: .seconds(0.5))
+                    waited += 1
+                }
+                try? await Task.sleep(for: .seconds(2))  // the bars follow the sizes at most every 0.4 s, then animate
+            }
             // Free Up Space opens at the size it was last left at; taller than the others, for its drives' bars and
             // a few games under them
             if scene == .freeUpSpace, let target {

@@ -10,6 +10,8 @@ public struct CleanupView: View {
         cache: SizeCache(), installCopies: DeviceInstallCopies.folder, metalState: MetalLeftovers.folder)
     @State private var volumes: [CleanupVolume] = []
     @State private var volumesAt = Date.distantPast
+    /// The files the bars were last worked out for: the bars lag the sizes while each file's volume is looked up.
+    @State private var volumesFiles: [CleanupFile] = []
 
     public init() {}
 
@@ -31,6 +33,12 @@ public struct CleanupView: View {
         // drives' bars made taller than a fixed minimum allowed for
         .frame(minWidth: 680)
         .task { await rescan() }
+        #if DEBUG
+            // the README screenshot waits for the bars' colours: the drive measured, then each file's volume looked up
+            .onChange(
+                of: cleanup.phase == .scanning || cleanup.isMeasuring || volumesFiles != cleanup.files, initial: true
+            ) { Screenshots.measuring = $1 }
+        #endif
         // which volume each file is on asks the file system: off the main thread, as the sizes come in
         .task(id: cleanup.files) {
             // sizes come in by the dozen a second while the scan measures: the bars follow at most every 0.4 s, so
@@ -49,6 +57,7 @@ public struct CleanupView: View {
             guard !Task.isCancelled else { return }
             volumes = found
             volumesAt = .now
+            volumesFiles = files
         }
         // the main window refreshes the library when the app comes back to the front: a game added or gone
         // rescans here through that, and coming back costs no second refresh and no measuring everything again
