@@ -42,4 +42,16 @@ extension GameModsTests {
         let value = GameMods.exefsPatches(GameMods.scan(mods, titleID: Self.id))
         #expect(value.split(separator: ":").map { Self.same(String($0)) } == [plain, atmosphere].map { Self.same($0.path) })
     }
+
+    /// An iPhone build packs the game files of the mods that load, in their order, and leaves out code alone.
+    @Test func anIPhoneBuildTakesTheGameFilesOfTheModsThatLoad() throws {
+        try mod("First", ["a"])
+        try mod("Off", ["b"])
+        try mod("Second", ["c"])
+        try patch(mods.appending(path: "Code"), "game.pchtxt")
+        try Data("on\tSecond\non\tCode\noff\tOff\non\tFirst\n".utf8).write(to: mods.appending(path: "order.txt"))
+        let value = GameMods.iosRomFS(GameMods.scan(mods, titleID: Self.id))
+        #expect(value.split(separator: ":").map { Self.same(String($0)) }
+            == ["Second", "First"].map { Self.same(mods.appending(path: "\($0)/romfs").path) })
+    }
 }

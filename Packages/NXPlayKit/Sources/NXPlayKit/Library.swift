@@ -1131,6 +1131,11 @@ public final class Library {
         environment["NXPLAY_FORMER_BUILD_ROOTS"] = formerBuildRootsEnvironment
         // the mods' code patches go into every build: the Mac build, its app, an IPA and a device install
         environment["DM_EXEFS_PATCHES"] = exefsPatches(for: game)
+        // and their game files into an iPhone app, which layers them over the game's
+        switch kind {
+        case .pack, .install: environment["NXPLAY_IOS_MODS"] = iosMods(for: game)
+        default: break
+        }
         if !contributesPrewarmLists {
             switch kind {
             case .pack, .install: environment["DM_PREWARM_UPLOAD_URL"] = ""

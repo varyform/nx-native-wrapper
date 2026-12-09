@@ -1054,6 +1054,19 @@ if [[ -d "$game/aoc" ]] && grep -q -e '--aoc-dir' "$repo/scripts/build_ipa_from_
     aoc=(--aoc-dir "$game/aoc")
   fi
 fi
+# The game files of the mods that are on (NXPLAY_IOS_MODS, from NX Play: their romfs folders in their order, the first
+# winning, as a Mac play's DM_ROMFS_OVERLAY), packed into an IPA or a device install for the app to layer over the game
+mods=()
+if [[ -n "${NXPLAY_IOS_MODS:-}" ]]; then
+  if grep -q -e '--romfs-overlay' "$repo/scripts/build_ipa_from_nsp.py" 2> /dev/null; then
+    IFS=: read -r -a mod_dirs <<< "$NXPLAY_IOS_MODS"
+    for d in ${mod_dirs[@]+"${mod_dirs[@]}"}; do
+      if [[ -n "$d" ]]; then mods+=(--romfs-overlay "$d"); fi
+    done
+  else
+    say "nxplay: this nxnative can't pack mods' game files into an iPhone app yet: it is built without them"
+  fi
+fi
 # The DLC images aoc/ holds and the ones a build took (external-dlc/aoc), by name and size: a change rebuilds
 dlc_list() { local f; for f in "$1"/*.img; do [[ -f "$f" ]] && printf '%s %s\n' "$(basename "$f")" "$(stat -f %z "$f")"; done; true; }
 dlc_changed() { [[ "$(dlc_list "$game/aoc")" != "$(dlc_list "$1/external-dlc/aoc")" ]]; }
@@ -1263,7 +1276,7 @@ if [[ $ipa -eq 1 ]]; then
   sign_work=""
   trap 'claim_build "$ipa_out"; rm -f "$ipa_out" "$ipa_t0"; [[ -n "$sign_work" ]] && { security delete-keychain "$sign_work/sign.keychain-db" 2> /dev/null; rm -rf "$sign_work"; }' EXIT
   play_shaders_note
-  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${place[@]+"${place[@]}"} ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$ipa_out"
+  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${place[@]+"${place[@]}"} ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${mods[@]+"${mods[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$ipa_out"
   status="${PIPESTATUS[0]}"
   claim_build "$ipa_out"
   (( status == 0 )) || exit "$status"
@@ -1358,7 +1371,7 @@ if [[ -n "$device" ]]; then
   prepare_out="$(mktemp -t nxplay-xcode)"
   trap 'claim_build "$prepare_out"; rm -f "$prepare_out"' EXIT
   play_shaders_note
-  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${place[@]+"${place[@]}"} --prepare-xcode ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$prepare_out"
+  (cd "$repo" && python3 scripts/build_ipa_from_nsp.py "$from" -k "$keys" ${place[@]+"${place[@]}"} --prepare-xcode ${lang:+--language "$lang"} ${progress[@]+"${progress[@]}"} ${other_metal[@]+"${other_metal[@]}"} ${play_shaders[@]+"${play_shaders[@]}"} ${aoc[@]+"${aoc[@]}"} ${mods[@]+"${mods[@]}"} ${icon[@]+"${icon[@]}"} ${romfs[@]+"${romfs[@]}"} "$@") | tee "$prepare_out"
   status="${PIPESTATUS[0]}"
   claim_build "$prepare_out"
   (( status == 0 )) || exit "$status"

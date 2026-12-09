@@ -202,6 +202,12 @@ public enum GameMods {
         return (paths.joined(separator: ":"), loaded, tooLong)
     }
 
+    /// NXPLAY_IOS_MODS for an iPhone build: the romfs folders of the mods that load, in their order. nxnative packs
+    /// them into the app, so the Mac's overlay limit doesn't apply, and code plugins stay Mac only.
+    static func iosRomFS(_ mods: [GameMod]) -> String {
+        mods.filter(\.loads).compactMap { $0.romfs?.path }.joined(separator: ":")
+    }
+
     /// Each mod's files, relative to its `romfs`, and how many of them a mod before it that loads also has.
     static func files(_ mods: [GameMod]) -> [String: GameModFiles] {
         var seen: [String: String] = [:]  // a file → the first loading mod that has it

@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **Mods reach iPhone and iPad**: an IPA or a device install packs the game files of the mods that are on, in their order, and the app layers them over the game's. This needs an nxnative that can pack them; an older one builds the app without them and says so. Code plugins stay Mac only.
+
 ### Fixed
 
 - **A game without artwork fits its icon in the Builds list**: the controller placeholder no longer spills over it.

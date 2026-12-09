@@ -81,6 +81,13 @@ extension Library {
         return GameMods.exefsPatches(GameMods.scan(folder, titleID: game.titleID))
     }
 
+    /// NXPLAY_IOS_MODS for an IPA or a device install: the game files of the mods that are on, "" for none.
+    func iosMods(for game: Game) -> String {
+        let folder = GameMods.folder(of: game)
+        guard GameScanner.isDirectory(folder) else { return "" }
+        return GameMods.iosRomFS(GameMods.scan(folder, titleID: game.titleID))
+    }
+
     /// DM_ROMFS_OVERLAY for a play of a game with a Mods folder, "" with none on, which also overrides an older
     /// value in its Mac app's env.txt (nxplay's share_save writes it there for a start from Finder); NXPLAY_MODS for
     /// the log: the mods loading, and those that don't although on.
