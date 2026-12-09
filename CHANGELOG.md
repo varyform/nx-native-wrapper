@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.20.0 — 2026-12-09
+
 ### Added
 
 - **Switch 2 back buttons**: a custom button map can give the GL and GR buttons of a Switch 2 Pro Controller or Joy-Con 2 charging grip a button to press, in Settings › Games › Buttons or a game's own Controls. They press nothing until then, and need a game built with nxnative from 2026-12-09 on.
