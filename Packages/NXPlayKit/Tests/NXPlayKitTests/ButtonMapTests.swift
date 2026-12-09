@@ -23,4 +23,15 @@ struct ButtonMapTests {
         #expect(ButtonMap(spec: map.spec) == map)
         #expect(ButtonMap(spec: "A=A") == ButtonMap())
     }
+
+    /// A Switch 2 controller's back buttons press nothing until named, and no button can press them.
+    @Test func backButtonsPressOnlyWhatTheyAreGiven() throws {
+        #expect(ButtonMap()[.gl] == nil && ButtonMap()[.gr] == nil)
+        let map = try #require(ButtonMap(spec: "GL=ZL,gr=zr"))
+        #expect(map[.gl] == .zl && map[.gr] == .zr)
+        #expect(map.spec == "GL=ZL,GR=ZR")
+        #expect(ButtonMap(spec: "GL=none") == ButtonMap())
+        #expect(ButtonMap(spec: "A=GL") == nil)
+        #expect(!SwitchButton.targets.contains(.gl))
+    }
 }

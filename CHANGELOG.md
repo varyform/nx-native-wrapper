@@ -6,6 +6,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ### Added
 
+- **Switch 2 back buttons**: a custom button map can give the GL and GR buttons of a Switch 2 Pro Controller or Joy-Con 2 charging grip a button to press, in Settings › Games › Buttons or a game's own Controls. They press nothing until then, and need a game built with nxnative from 2026-12-09 on.
 - **Mods reach iPhone and iPad**: an IPA or a device install packs the game files of the mods that are on, in their order, and the app layers them over the game's. This needs an nxnative that can pack them; an older one builds the app without them and says so. Code plugins stay Mac only.
 
 ### Fixed

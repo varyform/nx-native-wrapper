@@ -1,18 +1,30 @@
 import Foundation
 
-/// The 16 standard Switch buttons, named as nxnative's DM_PAD_MAP names them (dm/host/input_map.h).
+/// The 16 standard Switch buttons, then the back buttons of Switch 2 controllers (Pro Controller 2, Joy-Con 2
+/// charging grip), named as nxnative's DM_PAD_MAP names them (dm/host/input_map.h).
 public enum SwitchButton: String, CaseIterable, Identifiable, Sendable {
     case a = "A", b = "B", x = "X", y = "Y"
     case leftStick = "LS", rightStick = "RS"
     case l = "L", r = "R", zl = "ZL", zr = "ZR"
     case plus = "Plus", minus = "Minus"
     case left = "Left", up = "Up", right = "Right", down = "Down"
+    case gl = "GL", gr = "GR"
 
     public var id: String { rawValue }
 
+    /// A back button has no Switch button of its own: it presses nothing until the map names one, and no button
+    /// can press it.
+    public var isBackButton: Bool { self == .gl || self == .gr }
+
+    /// What a button can press: the standard ones.
+    public static let targets = allCases.filter { !$0.isBackButton }
+
+    /// What it presses with no map: itself, or nothing for a back button.
+    var standard: SwitchButton? { isBackButton ? nil : self }
+
     public var title: String {
         switch self {
-        case .a, .b, .x, .y, .l, .r, .zl, .zr: rawValue
+        case .a, .b, .x, .y, .l, .r, .zl, .zr, .gl, .gr: rawValue
         case .leftStick: "Left stick press"
         case .rightStick: "Right stick press"
         case .plus: "+"
@@ -42,7 +54,7 @@ public enum SwitchButton: String, CaseIterable, Identifiable, Sendable {
 /// every controller, not the keyboard.
 public struct ButtonMap: Equatable, Sendable {
     /// What each button presses, in SwitchButton.allCases order; nil for nothing.
-    private var targets: [SwitchButton?] = SwitchButton.allCases
+    private var targets: [SwitchButton?] = SwitchButton.allCases.map(\.standard)
 
     public init() {}
 
@@ -56,7 +68,7 @@ public struct ButtonMap: Equatable, Sendable {
             guard parts.count == 2, let button = Self.button(parts[0]) else { return nil }
             if parts[1].lowercased() == "none" {
                 self[button] = nil
-            } else if let target = Self.button(parts[1]) {
+            } else if let target = Self.button(parts[1]), !target.isBackButton {
                 self[button] = target
             } else {
                 return nil
@@ -77,7 +89,7 @@ public struct ButtonMap: Equatable, Sendable {
     public var spec: String {
         SwitchButton.allCases.compactMap { button in
             let target = self[button]
-            return target == button ? nil : "\(button.rawValue)=\(target?.rawValue ?? "none")"
+            return target == button.standard ? nil : "\(button.rawValue)=\(target?.rawValue ?? "none")"
         }.joined(separator: ",")
     }
 

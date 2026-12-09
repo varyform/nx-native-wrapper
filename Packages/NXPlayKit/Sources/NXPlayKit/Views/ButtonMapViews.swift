@@ -105,7 +105,7 @@ private struct ButtonMapRow: View {
     }
 }
 
-/// What each of the 16 buttons presses, or nothing.
+/// What each of the 16 buttons presses, or nothing, and what a Switch 2 controller's back buttons press.
 private struct ButtonMapEditor: View {
     @State var draft: ButtonMap
     let done: (ButtonMap) -> Void
@@ -115,21 +115,23 @@ private struct ButtonMapEditor: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    ForEach(SwitchButton.allCases) { button in
-                        Picker(selection: Binding(get: { draft[button] }, set: { draft[button] = $0 })) {
-                            ForEach(SwitchButton.allCases) { Text($0.title).tag(Optional($0)) }
-                            Divider()
-                            Text("Nothing").tag(SwitchButton?.none)
-                        } label: {
-                            Text(button.place.map { "\(button.title) (\($0))" } ?? button.title)
-                                .fontWeight(draft[button] == button ? .regular : .semibold)
-                        }
-                    }
+                    ForEach(SwitchButton.targets) { button in row(button) }
                 } header: {
                     Text("Each button presses")
                 } footer: {
                     Text(
                         "A controller without Nintendo\u{2019}s labels goes by place: its button on the right is A, the bottom one B, the top one X and the left one Y."
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                Section {
+                    ForEach(SwitchButton.allCases.filter(\.isBackButton)) { button in row(button) }
+                } header: {
+                    Text("Back buttons")
+                } footer: {
+                    Text(
+                        "GL and GR on a Switch 2 Pro Controller or Joy-Con 2 charging grip press nothing unless you choose a button. Games built with nxnative from 2026-12-09 on."
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -150,5 +152,16 @@ private struct ButtonMapEditor: View {
             .padding(16)
         }
         .frame(width: 440, height: 600)
+    }
+
+    private func row(_ button: SwitchButton) -> some View {
+        Picker(selection: Binding(get: { draft[button] }, set: { draft[button] = $0 })) {
+            ForEach(SwitchButton.targets) { Text($0.title).tag(Optional($0)) }
+            Divider()
+            Text("Nothing").tag(SwitchButton?.none)
+        } label: {
+            Text(button.place.map { "\(button.title) (\($0))" } ?? button.title)
+                .fontWeight(draft[button] == button.standard ? .regular : .semibold)
+        }
     }
 }
