@@ -39,8 +39,34 @@ public struct VersionWarning: Codable, Equatable, Sendable {
             return "nxnative's profile wasn't brought up on this version\(this): the game may not run as well."
         }
         let versions = verified.joined(separator: ", ")
-        return "nxnative's profile for this game was brought up on \(versions), not this version\(this): the build "
-            + "has the profile's settings and this version's own shaders, but the game may not run as well. With "
-            + "the \(verified.last ?? versions) update in the game's folder, the next build uses it."
+        let said =
+            "nxnative's profile for this game was brought up on \(versions), not this version\(this): the build has "
+            + "the profile's settings and this version's own shaders, but the game may not run as well."
+        // an update helps only a copy older than the profile; a newer one waits for nxnative to catch up
+        switch relation {
+        case .older:
+            let newest = verified.max(by: Self.isOlder) ?? versions
+            return said + " With the \(newest) update in the game's folder, the next build uses it."
+        case .newer:
+            return said + " This version is newer than any nxnative verified: a later nxnative may add it."
+        case nil:
+            return said
+        }
+    }
+
+    enum Relation { case older, newer }
+
+    /// Whether this version is older than every version the profile was brought up on, or newer than all of them; nil
+    /// between them or unknown.
+    var relation: Relation? {
+        guard let version, !verified.isEmpty else { return nil }
+        if verified.allSatisfy({ Self.isOlder(version, $0) }) { return .older }
+        if verified.allSatisfy({ Self.isOlder($0, version) }) { return .newer }
+        return nil
+    }
+
+    /// "1.0.3" before "1.0.10": numbers compared as numbers.
+    static func isOlder(_ a: String, _ b: String) -> Bool {
+        a.compare(b, options: .numeric) == .orderedAscending
     }
 }

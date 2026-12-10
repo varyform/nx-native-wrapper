@@ -59,6 +59,16 @@ import Testing
                 + "1.0.2): its settings", version: "1.0.0")
         #expect(several.verified == ["1.0.1", "1.0.2"])
         #expect(several.help.contains("With the 1.0.2 update"))
+
+        // a copy newer than the profile: no update to get, nxnative has to catch up
+        let newer = VersionWarning(
+            message: "this Mac build uses v196608 (1.0.3), which game profile X was not brought up on (v0 1.0.0): "
+                + "its settings", version: "1.0.3")
+        #expect(newer.relation == .newer)
+        #expect(!newer.help.contains("update in the game's folder"))
+        #expect(newer.help.contains("newer than any nxnative verified"))
+        #expect(VersionWarning(message: several.message, version: "1.0.10").relation == .newer)  // numbers, not text
+        #expect(VersionWarning(message: several.message, version: nil).relation == nil)
     }
 
     @Test func theReaderNotesTheWarningAndThatTheScriptRan() {

@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Fixed
+
+- **A red version newer than nxnative's profile**: its tooltip no longer suggests putting an update in the game's folder (one that's the profile's own version, as 1.0.0 for a 1.0.3 copy); it says the version is newer than any nxnative verified, and a later nxnative may add it.
+
 ## 2.20.1 — 2026-12-10
 
 ### Added
