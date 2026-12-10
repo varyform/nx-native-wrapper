@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.20.1 — 2026-12-10
+
 ### Added
 
 - **A version nxnative didn't verify shows in red**: when a build packs a version of a game that nxnative's profile wasn't brought up on (an older copy beside a newer profile, say), the card's version and the list's are red until a build of a verified version, and their tooltip and Get Info say which version nxnative verified.
