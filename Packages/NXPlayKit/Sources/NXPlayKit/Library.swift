@@ -55,6 +55,7 @@ public final class Library {
         static let deviceGames = "deviceGames"
         static let frameRateTrials = "frameRateTrials"
         static let buttonMap = "buttonMap"
+        static let versionWarnings = "versionWarnings"
     }
 
     /// How a game's players map to the controllers (nxnative's dm/host/front_mac.m): each controller a player of its
@@ -265,6 +266,11 @@ public final class Library {
     public internal(set) var saveChoices: [String: SaveChoice] {
         didSet { defaults.set(saveChoices.mapValues(\.rawValue), forKey: Keys.saveChoices) }
     }
+    /// The games whose last build packed a version nxnative's profile wasn't brought up on, by game folder
+    /// (Library+VersionWarnings.swift): an OLD copy beside the current one shares its title ID.
+    public internal(set) var versionWarnings: [Game.ID: VersionWarning] {
+        didSet { defaults.set(try? JSONEncoder().encode(versionWarnings), forKey: Keys.versionWarnings) }
+    }
     /// Console Mode: the window full screen, the games as a carousel for the couch and a controller.
     public var consoleMode = false {
         // the carousel starts at the game played last
@@ -423,6 +429,10 @@ public final class Library {
         defaults.set(token, forKey: Keys.remoteToken)  // a new one is kept: didSet doesn't run in init
         remoteToken = token
         deviceGames = defaults.dictionary(forKey: Keys.deviceGames) as? [String: [String]] ?? [:]
+        versionWarnings =
+            defaults.data(forKey: Keys.versionWarnings).flatMap {
+                try? JSONDecoder().decode([Game.ID: VersionWarning].self, from: $0)
+            } ?? [:]
 
         teamID = defaults.string(forKey: Keys.team) ?? ""
         // hidden for a new player (the status bar shows builds; a failure opens it); someone who chose a games folder
@@ -1003,6 +1013,7 @@ public final class Library {
             }
             refreshDevices()
         }
+        noteVersionWarning(of: job)
         // a failure's reason is in its output: show it
         explainFailure(job)
         if case .failed = job.status {

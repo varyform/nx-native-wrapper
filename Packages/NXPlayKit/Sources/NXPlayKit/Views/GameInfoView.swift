@@ -58,6 +58,13 @@ struct GameInfoView: View {
             row("Status", status)
             row("Game files", gameFiles)
             if !game.languages.isEmpty { row("Languages", languages) }
+            if let warning = library.versionWarning(for: game) {
+                GridRow {
+                    Text("Version").foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+                    Text(warning.help).foregroundStyle(.red).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if let built { row("Built", built) }
             if let app = game.macAppURL {
                 row(

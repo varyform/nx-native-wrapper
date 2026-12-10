@@ -37,7 +37,10 @@ struct GameList: View {
                 }
                 .width(min: 200, ideal: 300)
                 TableColumn("Version", value: \.version) { row in
-                    Text(row.version).monospacedDigit().foregroundStyle(.secondary)
+                    let warning = library.versionWarning(for: row.game)
+                    Text(row.version).monospacedDigit()
+                        .foregroundStyle(warning == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                        .help(warning?.help ?? "")
                 }
                 .width(min: 60, ideal: 80)
                 TableColumn("Title ID", value: \.titleID) { row in

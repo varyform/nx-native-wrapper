@@ -61,6 +61,10 @@ struct BuildOutputReader {
     /// The stages that ended without what they make, the build going on without it (stage_end's warn: a pipeline
     /// archive that failed, so the app is packed without one and builds the pipelines on its first start).
     private(set) var warnings: [String] = []
+    /// The build script ran (a stage started): its say about the game's version, or none, is about this build.
+    private(set) var built = false
+    /// The build packs a version the game's profile wasn't brought up on: what the script said (VersionWarning).
+    private(set) var versionWarning: String?
     /// nxplay's question before a play, until the job takes it (takeAsk).
     private var ask: UpdateAsk?
     private var stage = 0, stages = 0
@@ -84,6 +88,7 @@ struct BuildOutputReader {
         let k = Self.integer(event["k"]) ?? stage
         switch kind {
         case "stage":
+            built = true
             stage = k
             stages = Self.integer(event["n"]) ?? stages
             name = Self.text(event["name"]) ?? ""
@@ -127,7 +132,9 @@ struct BuildOutputReader {
             return ["\u{1B}[34m\(question.logLine)\u{1B}[0m"]  // nxplay's own line, blue as its say
         case "say":
             guard let message = event["msg"] as? String else { return [] }
-            return message.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            let lines = message.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            if let warning = lines.lazy.compactMap(VersionWarning.message(in:)).first { versionWarning = warning }
+            return lines
         default:
             return []  // an event this version doesn't know: the log stays readable without it
         }

@@ -54,10 +54,12 @@ struct GameCard: View {
     private var subtitleLine: some View {
         HStack(spacing: 8) {
             if let version = game.version {
+                let warning = library.versionWarning(for: game)
                 Text("v\(version)")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(warning == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
                     .lineLimit(1)
                     .fixedSize()
+                    .help(warning?.help ?? "")
             }
             CardBadges(game: game)
                 .frame(maxWidth: .infinity, alignment: .leading)

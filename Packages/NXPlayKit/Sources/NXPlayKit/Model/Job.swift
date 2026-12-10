@@ -50,6 +50,10 @@ public final class Job: Identifiable {
     public internal(set) var progress: BuildProgress?
     /// The stages that finished without what they make (BuildOutputReader.warnings): a success to look at.
     public internal(set) var warnings: [String] = []
+    /// The build script ran, and what it said about a version the game's profile wasn't brought up on
+    /// (BuildOutputReader): Library+VersionWarnings keeps it once the job ends.
+    @ObservationIgnored private(set) var built = false
+    @ObservationIgnored private(set) var versionWarning: String?
     public internal(set) var log = LogBuffer()
     /// When it ended: the log's Builds list shows the latest first.
     public internal(set) var finishedAt: Date?
@@ -245,6 +249,8 @@ public final class Job: Identifiable {
             }
             if output.progress != progress { progress = output.progress }
             if output.warnings != warnings { warnings = output.warnings }
+            built = output.built
+            versionWarning = output.versionWarning
             if let question = output.takeAsk() {
                 ask = question
                 onAsk?(self)
