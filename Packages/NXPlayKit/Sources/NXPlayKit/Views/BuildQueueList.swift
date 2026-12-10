@@ -52,9 +52,11 @@ private struct BuildRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                if job.status == .running, !job.isPreparing {
-                    ProgressView(value: job.progressFraction).controlSize(.mini)
-                }
+                // always laid out, hidden when idle: a row whose height changed while the list moved it (a build
+                // ending goes from running to finished and loses its bar) crashed AppKit's table in endUpdates
+                ProgressView(value: job.progressFraction).controlSize(.mini)
+                    .opacity(job.status == .running && !job.isPreparing ? 1 : 0)
+                    .accessibilityHidden(job.status != .running || job.isPreparing)
             }
             Spacer(minLength: 0)
             mark

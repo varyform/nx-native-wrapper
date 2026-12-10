@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Fixed
+
+- **NX Play no longer crashes while it builds in the background with the log open**: a build that ended changed its row's height in the Builds list as the row moved, which macOS's list could crash on.
+
 ## 2.20.2 — 2026-12-10
 
 ### Fixed
