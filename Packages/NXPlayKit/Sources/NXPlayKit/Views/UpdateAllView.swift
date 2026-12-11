@@ -1,16 +1,12 @@
 import SwiftUI
 
-/// Tools › Update All Builds…: why a game's build can take an hour, told two ways (a modern gamer's shader pre-caching, an
-/// old-school computer person's cold compiler cache), the games it builds, and whether to wait for the power adapter.
+/// Tools › Update All Builds…: why a game's build can take an hour, the games it builds, and whether to wait for the
+/// power adapter.
 struct UpdateAllView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     @AppStorage("updateAllOnlyWhilePluggedIn") private var onlyWhilePluggedIn = true
-    @AppStorage("updateAllExplanation") private var audience = Audience.gamer
     @State private var onBattery = PowerSource.isOnBattery()
-
-    /// Who the explanation is for.
-    enum Audience: String { case gamer, oldSchool }
 
     var body: some View {
         let games = library.updatableGames
@@ -20,22 +16,10 @@ struct UpdateAllView: View {
                 Image(systemName: "arrow.triangle.2.circlepath").font(.largeTitle)
                     .foregroundStyle(.tint)
                 Text("Update All Builds").font(.title2.bold())
-                Spacer()
-                Picker("Explain it for", selection: $audience) {
-                    Text("Gamer").tag(Audience.gamer)
-                    Text("Old school").tag(Audience.oldSchool)
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
             }
-            Group {
-                switch audience {
-                case .gamer: gamer
-                case .oldSchool: oldSchool
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .textSelection(.enabled)
+            explanation
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
             GroupBox {
                 VStack(alignment: .leading, spacing: 6) {
                     if games.isEmpty {
@@ -86,32 +70,15 @@ struct UpdateAllView: View {
         }
     }
 
-    /// Shader pre-caching, as Steam and the consoles do it.
-    private var gamer: some View {
+    private var explanation: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(
-                "Think of the shader pre-caching Steam or a console does after an update. nxnative, which runs your games, gets fixes almost every day, and a game takes them in the next time it's built. Most of that build is preparing the game's graphics for your Mac, which takes from a few minutes to an hour. After an Xcode update, every game has to do it once."
+                "nxnative, which runs your games, gets fixes almost every day, and a game takes them in the next time it's built. Most of a build is compiling the game's shaders for your Mac's graphics, which takes from a few minutes to an hour. Shaders that didn't change are reused, but after an Xcode update every game compiles all of them again, once."
             )
             Text(
-                "This does it for all your games now, one after another, so none of them makes you wait when you want to play. A game that's already up to date takes a few seconds. Start it before bed, with your Mac plugged in."
+                "This builds all your games now, one after another, so none of them makes you wait when you want to play. A game that's already up to date takes a few seconds. Your Mac stays awake while a build runs, though the display can sleep: start it before bed, with your Mac plugged in."
             )
         }
-    }
-
-    /// A make world with a cold compiler cache.
-    private var oldSchool: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(
-                "A make world. Each game gets `nxplay --build-only`: it pulls nxnative and rebuilds only when the build came from another nxnative tree (the `# nxnative tree` line in `start_mac.sh`). The long part is compiling the Metal shaders."
-            )
-            Text(
-                "nxnative keeps a ccache of compiled libraries, keyed by the MSL source, the compile flags and the compiler's identity: `metal` and `metallib --version`, the SDK version and build (`dmsh_mtlcache.py`). A shader chain bump (`dmsh_chain.h`) reuses every shader whose MSL didn't change. An Xcode or Metal toolchain update changes the identity, so the cache is cold and everything compiles again."
-            )
-            Text(
-                "Builds run serially, with App Nap off and a power assertion against idle sleep while one runs; the display can still sleep. Queue it, plug in, go to bed."
-            )
-        }
-        .font(.callout)
     }
 
     /// "Skipped: 2 kept builds, 1 with nothing to build from."
