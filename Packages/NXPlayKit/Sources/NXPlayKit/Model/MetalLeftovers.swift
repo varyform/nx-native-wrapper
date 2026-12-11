@@ -22,14 +22,45 @@ enum MetalLeftovers {
     /// The `gpuarchiver-*` folders untouched for `minimumAge`: the folder's own date (a file added) and its
     /// `PersistentState` file's (written as pipelines are captured).
     static func finished(in parent: URL, now: Date = .now) -> [URL] {
-        GameScanner.children(of: parent).filter { folder in
+        folders(in: parent).compactMap { folder, used in now.timeIntervalSince(used) >= minimumAge ? folder : nil }
+    }
+
+    /// The folders too recent to go yet: what they take, and when the first of them can. Free Up Space shows them,
+    /// so a Mac that just built its games doesn't read "Zero KB" over gigabytes it can delete tomorrow.
+    struct Waiting: Equatable, Sendable {
+        let size: Int64
+        let from: Date
+
+        /// "10 GB used in the last day can be deleted as each turns a day old, the first at 21:23." A folder turns
+        /// a day old within a day, so the first is today or tomorrow.
+        func note(more: Bool, now: Date = .now) -> String {
+            let size = ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+            let time = from.formatted(date: .omitted, time: .shortened)
+            let when = Calendar.current.isDate(from, inSameDayAs: now) ? "at \(time)" : "tomorrow at \(time)"
+            return (more ? "Another \(size), used in the last day," : "\(size) used in the last day")
+                + " can be deleted as each turns a day old, the first \(when)."
+        }
+    }
+
+    static func waiting(in parent: URL?, now: Date = .now) -> Waiting? {
+        guard let parent else { return nil }
+        let recent = folders(in: parent).filter { now.timeIntervalSince($0.used) < minimumAge }
+        guard let first = recent.map(\.used).min() else { return nil }
+        return Waiting(
+            size: recent.reduce(0) { $0 + CleanupScanner.size(of: $1.folder) },
+            from: first.addingTimeInterval(minimumAge))
+    }
+
+    /// Each `gpuarchiver-*` folder with when it was last used.
+    private static func folders(in parent: URL) -> [(folder: URL, used: Date)] {
+        GameScanner.children(of: parent).compactMap { folder in
             guard folder.lastPathComponent.hasPrefix("gpuarchiver-"), GameScanner.isDirectory(folder) else {
-                return false
+                return nil
             }
             let dates = [folder, folder.appending(path: "PersistentState")].compactMap {
                 (try? $0.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             }
-            return dates.max().map { now.timeIntervalSince($0) >= minimumAge } ?? false
+            return dates.max().map { (folder, $0) }
         }
     }
 

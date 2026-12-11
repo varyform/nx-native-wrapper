@@ -29,6 +29,27 @@ import Testing
         #expect(MetalLeftovers.file(in: parent.appending(path: "none"), gameRunning: false) == nil)
     }
 
+    // a Mac that just built its games: nothing to delete yet, but the row says what's there and when it can go
+    @Test func theRecentOnesAreShownWithWhenTheyCanGo() async throws {
+        let now = Date.now
+        let waiting = try #require(MetalLeftovers.waiting(in: parent, now: now))
+        #expect(waiting.size >= 4096)
+        #expect(abs(waiting.from.timeIntervalSince(now) - (86_400 - 600)) < 5)  // a day after its last use
+        #expect(MetalLeftovers.waiting(in: parent, now: now.addingTimeInterval(86_400)) == nil)
+        #expect(MetalLeftovers.waiting(in: nil) == nil)
+
+        let cleanup = Cleanup(cache: nil, metalState: parent)
+        await cleanup.scan(games: [], busy: [])
+        #expect(cleanup.metalWaiting == MetalLeftovers.waiting(in: parent))
+
+        let at = Calendar.current.date(bySettingHour: 21, minute: 23, second: 0, of: now)!
+        let today = MetalLeftovers.Waiting(size: 10_000_000_000, from: at).note(more: false, now: at - 3600)
+        #expect(today.hasPrefix("10 GB used in the last day can be deleted"))
+        #expect(!today.contains("tomorrow"))
+        let tomorrow = MetalLeftovers.Waiting(size: 4096, from: at).note(more: true, now: at - 86_000)
+        #expect(tomorrow.hasPrefix("Another ") && tomorrow.contains("the first tomorrow at"))
+    }
+
     @Test func listedApartAndDeletedWithoutTheRecentOnes() async throws {
         let cleanup = Cleanup(cache: nil, metalState: parent)
         await cleanup.scan(games: [], busy: [])

@@ -10,6 +10,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ### Changed
 
+- **Free Up Space shows Metal's leftovers from the last day**: instead of Zero KB over gigabytes too recent to delete (as after building every game on a new Mac), the row says how much there is and when the first of it can go.
 - **Update All Builds explains itself once, for everyone**: the Gamer and Old school choice is gone, with one explanation of why a build can take an hour in its place.
 
 ## 2.20.3 — 2026-12-10

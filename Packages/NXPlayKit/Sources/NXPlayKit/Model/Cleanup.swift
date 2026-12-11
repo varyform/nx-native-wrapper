@@ -116,6 +116,8 @@ public final class Cleanup {
     @ObservationIgnored private let installCopies: URL?
     /// Metal's `com.apple.gpuarchiver` (MetalLeftovers); none in tests.
     @ObservationIgnored private let metalState: URL?
+    /// Metal's leftovers too recent to go yet (MetalLeftovers.Waiting).
+    private(set) var metalWaiting: MetalLeftovers.Waiting?
     /// macOS doesn't let NX Play see the device service's copies: it needs Full Disk Access.
     public private(set) var installCopiesHidden = false
 
@@ -143,16 +145,18 @@ public final class Cleanup {
             uniquingKeysWith: { a, _ in a })
         let folder = installCopies
         let metal = metalState
-        let (listed, hidden, extra) = await Task.detached {
+        let (listed, hidden, extra, waiting) = await Task.detached {
             (
                 CleanupScanner.groups(games: games, busy: busy, measuring: false, installCopies: folder),
                 folder.map { DeviceInstallCopies.apps(in: $0) == nil } ?? false,
                 (MetalLeftovers.file(in: metal, gameRunning: !busy.isEmpty).map { [$0] } ?? [])
-                    + CleanupScanner.orphans(in: buildRoots, games: games, busy: !busy.isEmpty)
+                    + CleanupScanner.orphans(in: buildRoots, games: games, busy: !busy.isEmpty),
+                MetalLeftovers.waiting(in: metal)
             )
         }.value
         guard scan == scans else { return }  // a newer scan started meanwhile
         installCopiesHidden = hidden
+        metalWaiting = waiting
         extras = extra.map { file in
             guard let size = known[file.url] else { return file }
             var shown = file

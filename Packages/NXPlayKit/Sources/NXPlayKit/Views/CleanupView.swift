@@ -91,8 +91,10 @@ public struct CleanupView: View {
                                 !cleanup.isAvailable($0) && !cleanup.selection.contains($0.url)
                             })
                     Text(kind.title).fontWeight(.medium)
+                    let waiting = kind == .metalState ? cleanup.metalWaiting : nil
                     Text(
-                        bytes(cleanup.size(kind)) + (files.contains(where: \.measuring) ? "…" : "")
+                        bytes(files.isEmpty ? waiting?.size ?? 0 : cleanup.size(kind))
+                            + (files.contains(where: \.measuring) ? "…" : "")
                     )
                     .monospacedDigit()
                     .foregroundStyle(files.isEmpty ? .tertiary : .primary)
@@ -100,7 +102,12 @@ public struct CleanupView: View {
                     if kind == .installCopies, cleanup.installCopiesHidden {
                         fullDiskAccess
                     } else {
-                        Text(kind.note).font(.callout).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(kind.note)
+                            if let waiting { Text(waiting.note(more: !files.isEmpty)) }
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -242,45 +249,6 @@ public struct CleanupView: View {
 
     private func bytes(_ size: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
-    }
-}
-
-extension CleanupKind {
-    var title: LocalizedStringKey {
-        switch self {
-        case .gameFiles: "Game files"
-        case .builds: "Builds"
-        case .shaderCaches: "Shader compile caches"
-        case .obsolete: "No longer used"
-        case .ipas: "IPAs"
-        case .xcodeBuilds: "Xcode builds"
-        case .installCopies: "Device install copies"
-        case .macApps: "Mac apps"
-        case .metalState: "Metal's leftovers"
-        case .leftovers: "Left in the build folder"
-        }
-    }
-
-    var note: LocalizedStringKey {
-        switch self {
-        case .gameFiles:
-            "NSP, NSZ, XCI, XCZ, NUP of games built for the Mac: they keep playing, but can't be rebuilt."
-        case .builds: "Play builds them again from the game files; saves and cheats stay."
-        case .shaderCaches:
-            "The compiled shaders a rebuild starts from. Games play without them; the next rebuild compiles every shader again."
-        case .obsolete:
-            "Old shader libraries, compile caches and pipeline files nxnative put aside after a rebuild or a play. Nothing reads them again; a successful build removes the earlier ones, but keeps its own until the next."
-        case .ipas: "Build IPA makes them again."
-        case .xcodeBuilds: "Install on Device makes them again; the next install takes longer."
-        case .installCopies:
-            "Kept on this Mac by Xcode's device service, one per device, for a faster next install. Without them, Install on Device copies the whole game."
-        case .macApps:
-            "Make Mac App makes them again. Their own saves, in ~/Library/Application Support/nxnative, stay."
-        case .metalState:
-            "Compiler state Metal keeps for each game run's pipeline capture and never removes. Nothing reads it again; only folders untouched for a day go."
-        case .leftovers:
-            "Surveys of games no longer there, and what a stopped move left. Nothing reads them again."
-        }
     }
 }
 
