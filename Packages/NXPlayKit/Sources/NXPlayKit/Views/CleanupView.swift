@@ -294,6 +294,8 @@ public struct ToolsMenu: View {
     public var body: some View {
         Button("Update All Builds…") { library.showsUpdateAll = true }
             .disabled(library.updatableGames.isEmpty)
+        // as Xcode's Clean Build Folder; ⌥ and ⌃ stay out of it
         Button("Free Up Space…") { openWindow(id: CleanupView.windowID) }
+            .keyboardShortcut("k", modifiers: [.command, .shift])
     }
 }
