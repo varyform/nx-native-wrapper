@@ -1,10 +1,5 @@
 # NX Play
 
-> [!NOTE]
-> **Thank you for your interest in NX Play! You'll probably be better off with [NX2Apple](https://github.com/LNPANDY/NX2Apple).** It does what NX Play does and a lot more, including builds with nxkit, and there's little point in two apps doing the same thing: one good app gets further than two that split the work and the testers.
->
-> NX Play isn't going away. I'll keep it up to date with nxnative, following its new commits as they land, and keep fixing what breaks. What it won't get is experimental extras, such as other builders like nxkit's Rust one: NX2Apple is the place for those.
-
 **NX Play** is a Mac app (and `nxplay`, the script behind it) that runs Nintendo Switch games natively on a Mac or an iPhone/iPad, through [nxnative](https://github.com/seedds/nxnative). It builds a game once, then starts it straight away the next time. This repository is `nx-native-wrapper`.
 
 - A library of your games with their icons: extract them, play them on the Mac, rebuild them.
