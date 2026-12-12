@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Extracted games first, with their icons; then the ones still to extract. Each in the library's order.
+/// The favorites first, then the extracted games, with their icons, then the ones still to extract. Each in the
+/// library's order.
 struct GameGrid: View {
     @Environment(Library.self) private var library
 
@@ -22,8 +23,7 @@ struct GameGrid: View {
 
     var body: some View {
         let shown = library.shownGames
-        let extracted = shown.filter(\.isExtracted)
-        let remaining = shown.filter { !$0.isExtracted }
+        let (favorites, extracted, remaining) = library.sections(of: shown)
         let icons = library.games.compactMap(library.icon(for:))
         ScrollViewReader { proxy in
             ScrollView {
@@ -39,11 +39,16 @@ struct GameGrid: View {
                         .padding(.top, 40)
                 } else {
                     LazyVStack(alignment: .leading, spacing: 28) {
+                        if !favorites.isEmpty {
+                            section("Favorites", favorites, showsOrder: true)
+                        }
                         if !extracted.isEmpty {
-                            section("Games", extracted, showsOrder: true)
+                            section("Games", extracted, showsOrder: favorites.isEmpty)
                         }
                         if !remaining.isEmpty {
-                            section("Not Extracted", remaining, extractAll: true, showsOrder: extracted.isEmpty)
+                            section(
+                                "Not Extracted", remaining, extractAll: true,
+                                showsOrder: favorites.isEmpty && extracted.isEmpty)
                         }
                     }
                     .padding(.vertical, Self.margin)
@@ -51,7 +56,7 @@ struct GameGrid: View {
                 }
             }
             .scrollPosition($position)
-            .modifier(GridKeys(sections: [extracted.map(\.id), remaining.map(\.id)]))
+            .modifier(GridKeys(sections: [favorites.map(\.id), extracted.map(\.id), remaining.map(\.id)]))
             .background(.background)
             // ahead of scrolling, so no card shows up before its icon
             .task(id: icons) {

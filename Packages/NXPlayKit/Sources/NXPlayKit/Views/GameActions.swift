@@ -45,6 +45,15 @@ struct GameActions: View {
             Button("Rebuild", systemImage: "hammer") { game.map(library.rebuild) }
                 .disabled(busy || game?.isExtracted != true || game?.canBuildFromFiles != true)
                 .shortcut("b", if: inMenuBar)
+            // a section of their own, above the others
+            Toggle(
+                "Favorite", systemImage: "star",
+                isOn: Binding(
+                    get: { game.map(library.isFavorite) == true },
+                    set: { on in game.map { library.setFavorite(on, $0) } })
+            )
+            .disabled(game == nil)
+            .shortcut("d", if: inMenuBar)
             // a game that works stays as it is when nxnative updates; Rebuild still replaces it
             Toggle(
                 "Keep This Build", systemImage: "lock",

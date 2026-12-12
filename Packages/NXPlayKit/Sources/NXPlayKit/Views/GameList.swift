@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The games as a list: extracted games, then the ones still to extract, as the grid shows them; each section
+/// The games as a list: the favorites, the extracted games, then the ones still to extract, as the grid shows them; each section
 /// sortable by any column, the order the toolbar's menu sets too, with the arrow keys moving the selection.
 /// Double-click and the context menu do what they do on a card.
 struct GameList: View {
@@ -8,14 +8,16 @@ struct GameList: View {
 
     var body: some View {
         @Bindable var library = library
-        let rows = library.shownGames.map(GameRow.init)
-        let extracted = rows.filter(\.game.isExtracted)
-        let remaining = rows.filter { !$0.game.isExtracted }
+        let shown = library.shownGames
+        let sections = library.sections(of: shown)
+        let favorites = sections.favorites.map(GameRow.init)
+        let extracted = sections.games.map(GameRow.init)
+        let remaining = sections.notExtracted.map(GameRow.init)
         if library.games.isEmpty {
             ContentUnavailableView(
                 "No Games", systemImage: "gamecontroller",
                 description: Text("No subfolder here holds NSP, NSZ, XCI, XCZ or NUP files."))
-        } else if rows.isEmpty {
+        } else if shown.isEmpty {
             NoShownGames()
         } else {
             Table(of: GameRow.self, selection: $library.selection, sortOrder: order) {
@@ -78,11 +80,19 @@ struct GameList: View {
                 }
                 .width(min: 44, ideal: 90)
             } rows: {
+                if !favorites.isEmpty {
+                    Section {
+                        ForEach(favorites) { TableRow($0) }
+                    } header: {
+                        SectionHeader(title: "Favorites", count: favorites.count, order: library)
+                    }
+                }
                 if !extracted.isEmpty {
                     Section {
                         ForEach(extracted) { TableRow($0) }
                     } header: {
-                        SectionHeader(title: "Games", count: extracted.count, order: library)
+                        SectionHeader(
+                            title: "Games", count: extracted.count, order: favorites.isEmpty ? library : nil)
                     }
                 }
                 if !remaining.isEmpty {
@@ -90,7 +100,8 @@ struct GameList: View {
                         ForEach(remaining) { TableRow($0) }
                     } header: {
                         SectionHeader(
-                            title: "Not Extracted", count: remaining.count, order: extracted.isEmpty ? library : nil
+                            title: "Not Extracted", count: remaining.count,
+                            order: favorites.isEmpty && extracted.isEmpty ? library : nil
                         ) {
                             Button("Extract All") { library.extractAll() }
                                 .controlSize(.small)

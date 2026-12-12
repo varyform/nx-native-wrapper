@@ -56,6 +56,7 @@ public final class Library {
         static let frameRateTrials = "frameRateTrials"
         static let buttonMap = "buttonMap"
         static let versionWarnings = "versionWarnings"
+        static let favorites = "favorites"
     }
 
     /// How a game's players map to the controllers (nxnative's dm/host/front_mac.m): each controller a player of its
@@ -268,6 +269,11 @@ public final class Library {
     }
     /// The games whose last build packed a version nxnative's profile wasn't brought up on, by game folder
     /// (Library+VersionWarnings.swift): an OLD copy beside the current one shares its title ID.
+    /// The games marked Favorite, by game folder (Library+Favorites.swift): an OLD copy beside the current one shares
+    /// its title ID.
+    public internal(set) var favorites: Set<Game.ID> {
+        didSet { defaults.set(favorites.sorted(), forKey: Keys.favorites) }
+    }
     public internal(set) var versionWarnings: [Game.ID: VersionWarning] {
         didSet { defaults.set(try? JSONEncoder().encode(versionWarnings), forKey: Keys.versionWarnings) }
     }
@@ -429,6 +435,7 @@ public final class Library {
         defaults.set(token, forKey: Keys.remoteToken)  // a new one is kept: didSet doesn't run in init
         remoteToken = token
         deviceGames = defaults.dictionary(forKey: Keys.deviceGames) as? [String: [String]] ?? [:]
+        favorites = Set(defaults.stringArray(forKey: Keys.favorites) ?? [])
         versionWarnings =
             defaults.data(forKey: Keys.versionWarnings).flatMap {
                 try? JSONDecoder().decode([Game.ID: VersionWarning].self, from: $0)
@@ -811,12 +818,13 @@ public final class Library {
 
     // MARK: - Navigation (controller, Console Mode keys)
 
-    /// The games in the order the grid shows them, extracted first, then the rest; Console Mode only has the
-    /// extracted ones, the games it can play, the last played first and the never played after them by name.
+    /// The games in the order the grid shows them: the favorites, the extracted ones, then the rest. Console Mode
+    /// only has the extracted ones, the games it can play, the last played first and the never played after them by
+    /// name.
     public var navigableGames: [Game] {
         guard consoleMode else {
-            let shown = shownGames
-            return shown.filter(\.isExtracted) + shown.filter { !$0.isExtracted }
+            let sections = sections(of: shownGames)
+            return sections.favorites + sections.games + sections.notExtracted
         }
         // the window's filter and genre carry over; not its search, which Console Mode has no field to show or clear
         return Self.consoleOrder(
