@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.21.0 — 2026-12-12
+
 ### Added
 
 - **Favorites**: **Favorite** (⌘D, in the Game menu and a game's context menu) puts a game in a Favorites section above Games and Not Extracted, in the grid and the list, whether it's extracted or not.
