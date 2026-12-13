@@ -5,6 +5,7 @@ struct LibraryView: View {
     @Environment(Launcher.self) private var launcher
 
     var body: some View {
+        @Bindable var launcher = launcher
         NavigationStack {
             GeometryReader { geometry in
                 let grid = LibraryGrid(width: geometry.size.width, fold: geometry.verticalFold)
@@ -34,7 +35,7 @@ struct LibraryView: View {
                             }
                         }
                         LazyVGrid(columns: grid.items, spacing: 24) {
-                            ForEach(launcher.sortedGames) { game in
+                            ForEach(launcher.shownGames) { game in
                                 Button {
                                     launcher.selected = game.id
                                     launcher.sheetGame = game.id
@@ -48,6 +49,9 @@ struct LibraryView: View {
                         .padding(.vertical)
                         .padding(.leading, grid.leading)
                         .padding(.trailing, grid.trailing)
+                        if launcher.shownGames.isEmpty, !launcher.games.isEmpty {
+                            ContentUnavailableView.search(text: launcher.search)
+                        }
                     }
                     .onChange(of: launcher.selected) { _, id in
                         withAnimation { scroller.scrollTo(id) }
@@ -58,6 +62,7 @@ struct LibraryView: View {
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $launcher.search, prompt: "Search games")
             .refreshable { await launcher.refresh(checkingInstalled: true) }
             .toolbar {
                 ToolbarItem(placement: .principal) { Header() }

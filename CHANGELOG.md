@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **Search in NX Play for iPhone and iPad**: the library's search field finds a game by the words in its name or the start of its title ID, and the controller moves through the games it finds.
+
 ## 2.21.1 — 2026-12-13
 
 ### Added

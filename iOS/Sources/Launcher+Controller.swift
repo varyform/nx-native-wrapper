@@ -15,7 +15,7 @@ extension Launcher {
             }
             return
         }
-        let order = sortedGames
+        let order = shownGames
         guard !order.isEmpty else { return }
         guard let index = order.firstIndex(where: { $0.id == selected }) else {
             return selected = order[0].id  // the first press shows the highlight

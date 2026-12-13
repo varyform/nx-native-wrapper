@@ -9,6 +9,11 @@ extension Launcher {
         }
     }
 
+    /// The grid's games: the sorted ones the search matches.
+    var shownGames: [RemoteGame] {
+        sortedGames.filter { $0.matches(search) }
+    }
+
     /// Installed games whose signature runs out within two days (or has): Renew installs them again.
     var expiring: [RemoteGame] {
         games.filter { installedVersion($0) != nil && Expiry.isSoon($0.expires) && $0.job?.isActive != true }

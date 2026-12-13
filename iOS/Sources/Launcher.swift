@@ -23,6 +23,8 @@ final class Launcher {
     var selected: RemoteGame.ID?
     /// The game whose sheet is open.
     var sheetGame: RemoteGame.ID?
+    /// The library's search field: the grid and the controller go through the games it matches.
+    var search = ""
     /// The grid's columns, as laid out: the controller's up and down move by a row.
     var columns = 4
     let controller = Controller()

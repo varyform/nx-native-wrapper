@@ -30,6 +30,16 @@ struct RemoteGame: Decodable, Identifiable, Hashable, Sendable {
     let expires: Date?
 }
 
+extension RemoteGame {
+    /// The library's search: every word in the name, ignoring case and accents, or the start of the title ID.
+    func matches(_ query: String) -> Bool {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        if words.isEmpty { return true }
+        if words.count == 1, let titleID, titleID.lowercased().hasPrefix(words[0].lowercased()) { return true }
+        return words.allSatisfy { name.localizedStandardContains($0) }
+    }
+}
+
 struct RemoteJob: Decodable, Hashable, Sendable {
     /// install, play, rebuild, …
     let kind: String
