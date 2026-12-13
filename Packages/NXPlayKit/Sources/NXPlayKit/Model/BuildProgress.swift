@@ -195,7 +195,9 @@ struct BuildOutputReader {
 
     /// A number from 0 to max (JSON gives Int or Double); nil for anything else.
     static func number(_ value: Any?, max: Double) -> Double? {
-        guard let value, !(value is Bool), let number = (value as? NSNumber)?.doubleValue,
+        // JSON's true and false are CFBooleans; `is Bool` also takes a plain 0 or 1 for one, which dropped stage 1
+        guard let value, CFGetTypeID(value as CFTypeRef) != CFBooleanGetTypeID(),
+            let number = (value as? NSNumber)?.doubleValue,
             number.isFinite, number >= 0, number <= max
         else { return nil }
         return number

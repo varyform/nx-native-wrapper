@@ -39,6 +39,34 @@ import Testing
         #expect(job.log.lines.first?.segments.first?.style.foreground == .standard(4))
     }
 
+    /// The last line says how long the build took; a play only when it built, up to the game's start.
+    @Test func theDoneLineSaysTheBuildsTime() async throws {
+        let build = try job(running: "echo built")
+        build.start()
+        try await finished(build)
+        #expect(build.log.lines.last?.text.hasPrefix("nxplay: done in ") == true)
+
+        let ready = try job(running: "echo 'nxplay: starting the game'", kind: .play)
+        ready.start()
+        try await finished(ready)
+        #expect(ready.log.lines.last?.text == "nxplay: done")
+
+        let built = try job(
+            running: """
+                echo '{"ev": "stage", "k": 1, "n": 1, "name": "extract", "step": "", "t": 1793000000}'
+                echo 'nxplay: starting the game'
+                """, kind: .play)
+        built.start()
+        try await finished(built)
+        #expect(built.log.lines.last?.text.hasPrefix("nxplay: done (built in ") == true)
+
+        #expect(Job.duration(0.4) == "0s")
+        #expect(Job.duration(45) == "45s")
+        #expect(Job.duration(192) == "3m 12s")
+        #expect(Job.duration(3723) == "1h 2m 3s")
+        #expect(Job.duration(3600) == "1h 0m 0s")
+    }
+
     @Test func cancelStopsTheWholeProcessTree() async throws {
         let pidFile = folder.appending(path: "child.pid")
         let job = try job(

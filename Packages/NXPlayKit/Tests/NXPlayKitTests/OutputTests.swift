@@ -108,6 +108,18 @@ import Testing
         #expect(p.finished && !p.isLastStageDone && p.fraction == 4.0 / 6)
     }
 
+    /// A 0 or 1 is a number, though Foundation bridges it to Bool; only JSON's true and false aren't.
+    @Test func theFirstStageAndAWholeFractionCount() throws {
+        var reader = BuildOutputReader()
+        _ = reader.read(#"{"ev": "stage", "k": 1, "n": 6, "name": "extract", "step": "", "t": \#(t)}"#)
+        _ = reader.read(
+            #"{"ev": "progress", "k": 1, "name": "extract", "step": "", "frac": 1, "eta": 0, "t": \#(t)}"#)
+        let p = try #require(reader.progress)
+        #expect(p.stage == 1 && p.stages == 6 && p.percent == 100)
+        #expect(BuildOutputReader.number(true, max: 10) == nil)
+        #expect(BuildOutputReader.number(1, max: 10) == 1)
+    }
+
     @Test func aFailedStageAndTheLastOne() throws {
         var reader = BuildOutputReader()
         _ = reader.read(

@@ -57,6 +57,9 @@ public final class Job: Identifiable {
     public internal(set) var log = LogBuffer()
     /// When it ended: the log's Builds list shows the latest first.
     public internal(set) var finishedAt: Date?
+    /// When it started and, for a play, when the game took over: the build's time is said at the end (Job+Time).
+    @ObservationIgnored private(set) var startedAt: Date?
+    @ObservationIgnored private(set) var gameStartedAt: Date?
 
     @ObservationIgnored let command: NXPlayCommand
     @ObservationIgnored var onFinish: ((Job) -> Void)?
@@ -129,6 +132,7 @@ public final class Job: Identifiable {
     func start() {
         guard status == .queued else { return }
         status = .running
+        startedAt = .now
         log.append([.own("$ " + command.displayLine)])
 
         let process = Process()
@@ -242,6 +246,7 @@ public final class Job: Identifiable {
                 for line in parsed.map(\.text) {
                     if line.hasPrefix("nxplay: starting the game") {
                         gameStarted = true
+                        gameStartedAt = .now
                     } else if line.hasPrefix("nxnative") || line.hasPrefix("nxplay:") {
                         note = line
                     }
@@ -289,7 +294,7 @@ public final class Job: Identifiable {
         try? input?.close()
         input = nil
         switch status {
-        case .succeeded: log.append([.own("nxplay: done")])
+        case .succeeded: log.append([.own("nxplay: done" + took)])
         case .failed(let code): log.append([.own("nxplay: failed (exit \(code))")])
         case .cancelled: log.append([.own("nxplay: cancelled")])
         default: break

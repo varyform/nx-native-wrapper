@@ -4,6 +4,14 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **The log says how long a build took**: "nxplay: done in 3m 12s". A play that built first says the build's time, up to the game's start.
+
+### Fixed
+
+- **The progress bar follows a build's first stage**: the first stage's events were read without their stage number, so the bar stayed empty until stage 2 and the log said [0/6].
+
 ## 2.21.0 — 2026-12-12
 
 ### Added
