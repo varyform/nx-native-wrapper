@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.21.1 — 2026-12-13
+
 ### Added
 
 - **The log says how long a build took**: "nxplay: done in 3m 12s". A play that built first says the build's time, up to the game's start.
