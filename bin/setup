@@ -119,8 +119,8 @@ if [[ ! -f "$repo/scripts/build_ipa_from_nsp.py" ]]; then
 fi
 if [[ -f "$repo/scripts/build_ipa_from_nsp.py" ]]; then
   ok "$(cd "$repo" && pwd) ($(git -C "$repo" log -1 --format='%h, %cr'))"
-  # nxnative builds shaders only with the Metal compiler it tested (dmsh_chain.lock), unless allowed
-  tested="$(awk -F'\t' '$1 == "metal_macosx" { print $2 }' "$repo/dm/gfx/tools/dmsh_chain.lock" 2>/dev/null)"
+  # nxnative's own check of the Metal compiler, as a build runs it: it stops a build with a compiler older than its
+  # minimum, unless allowed, and notes one that differs from the one it tested (dmsh_chain.lock)
   here="$(xcrun metal --version 2>/dev/null | head -1)"
   # nxnative's extractor and shader translator are native executables from 641636e2 (2026-11-10) on; an older
   # checkout builds the extractor with .NET 10 at every run
@@ -128,10 +128,14 @@ if [[ -f "$repo/scripts/build_ipa_from_nsp.py" ]]; then
     if grep -qE '^(1[0-9]|[2-9][0-9])\.' <<< "$(dotnet --list-sdks 2>/dev/null)"; then ok ".NET SDK $(dotnet --list-sdks | tail -1 | awk '{print $1}') (this nxnative still needs it)"
     else fail "this nxnative is from before 2026-11-10 and needs the .NET 10 SDK: update nxnative, or brew install --cask dotnet-sdk"; fi
   fi
-  if [[ -n "$tested" && -n "$here" && "$here" != "$tested" ]]; then
-    warn "Metal compiler ${here#Apple metal version } isn't the one nxnative tested (${tested#Apple metal version }): builds stop unless you allow it in NX Play's Settings (Allow a Metal compiler nxnative didn't test), or pass nxplay --allow-other-metal"
-  elif [[ -n "$tested" && -n "$here" ]]; then
-    ok "Metal compiler matches the one nxnative tested"
+  if [[ -n "$here" && -f "$repo/dm/gfx/tools/own_compilers.py" ]]; then
+    if ! metal_check="$(cd "$repo" && python3 dm/gfx/tools/own_compilers.py --check-metal 2>&1)"; then
+      warn "Metal compiler ${here#Apple metal version }: nxnative stops builds with it ($(sed -e 's/^\[RED\] //' -e 's/\. Untested.*//' <<< "$metal_check" | head -1)). Allow it in NX Play's Settings (Allow a Metal compiler older than nxnative needs), or pass nxplay --allow-other-metal"
+    elif [[ -n "$metal_check" ]]; then
+      ok "Metal compiler ${here#Apple metal version } (not the one nxnative tested, which it builds with anyway)"
+    else
+      ok "Metal compiler matches the one nxnative tested"
+    fi
   fi
 fi
 

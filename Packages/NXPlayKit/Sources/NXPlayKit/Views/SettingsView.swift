@@ -93,7 +93,7 @@ private struct GeneralSettings: View {
                     Text("Play the current build").tag(UpdateBeforePlay.current)
                 }
                 Toggle(
-                    "Allow a Metal compiler nxnative didn't test", isOn: $library.allowOtherMetal)
+                    "Allow a Metal compiler older than nxnative needs", isOn: $library.allowOtherMetal)
                 Toggle(
                     "Translate missing shaders while playing (testing)", isOn: $library.translatesMissingShaders)
                 Toggle("Look up nxnative's issues when a game fails", isOn: $library.lookUpIssues)

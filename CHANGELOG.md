@@ -8,6 +8,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 - **Search in NX Play for iPhone and iPad**: the library's search field finds a game by the words in its name or the start of its title ID, and the controller moves through the games it finds.
 
+### Changed
+
+- **A newer Xcode's Metal compiler builds again without a setting**: nxnative now stops a build only for a Metal compiler older than its minimum (Xcode 27.0), not for any but the one it tested. NX Play's failure card recognizes nxnative's new message, and the setting is now **Allow a Metal compiler older than nxnative needs**. `bin/setup --check` asks nxnative itself whether its builds go on.
+
 ## 2.21.1 — 2026-12-13
 
 ### Added

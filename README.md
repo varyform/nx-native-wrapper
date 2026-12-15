@@ -272,7 +272,7 @@ NXPLAY_P12_PASSWORD=… ./nxplay --ipa --sign-p12 me.p12 --sign-profile me.mobil
 ./nxplay --lang ja ~/Games/MetroidDread    # play in another language (DM_LANG), no rebuild
 ./nxplay --settings ~/Games/MetroidDread   # write the game's settings list (<title ID>_build/nxplay-settings.json)
 DM_FPS_TARGET=30 ./nxplay ~/Games/MetroidDread   # any of the game's settings, for one start
-./nxplay --allow-other-metal ~/Games/MetroidDread   # build with a Metal compiler nxnative didn't test
+./nxplay --allow-other-metal ~/Games/MetroidDread   # build with a Metal compiler older than nxnative needs
 ./nxplay ~/Games/MetroidDread -l ja        # extra options go to build_ipa_from_nsp.py
 ```
 

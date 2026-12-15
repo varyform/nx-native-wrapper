@@ -33,7 +33,7 @@ public struct FailureHelp: Equatable, Sendable {
         switch (known, source) {
         case (.shaderTables?, _): "nxnative's profile for this game is out of date"
         case (.metalCompilerCrash?, _): "macOS's Metal shader compiler crashed"
-        case (.otherMetal?, _): "This Mac's Metal compiler is newer than nxnative's"
+        case (.otherMetal?, _): "This Mac's Metal compiler is older than nxnative needs"
         case (.keys?, _): "The keys can't open these game files"
         case (.newGame?, _): "nxnative doesn't know this game yet"
         case (.diskFull?, _): "The drive is full"
@@ -60,8 +60,9 @@ public struct FailureHelp: Equatable, Sendable {
             """
         case .otherMetal?:
             """
-            nxnative tested its shaders with another version of Xcode's Metal compiler, so it stopped the build. \
-            Install the Xcode version it names, or turn on “Allow a Metal compiler nxnative didn't test” in Settings.
+            nxnative needs a newer Xcode's Metal compiler for its shaders than this Mac has, so it stopped the build. \
+            Install the Xcode version it names, or turn on “Allow a Metal compiler older than nxnative needs” in \
+            Settings: the shaders can then render wrong pictures.
             """
         case .keys?:
             """
@@ -143,7 +144,9 @@ extension FailureHelp.Known {
         // nvn_mtl.m's compiler-death test, and Metal's abort on the pipeline it then has no function for (nxnative #2825)
         case .metalCompilerCrash:
             ["XPC_ERROR_CONNECTION_INTERRUPTED", "MTLCompilerService", "Function must not be nil", "function must not be nil"]
-        case .otherMetal: [Library.otherMetalMarker]
+        // own_compilers.py's stop, when this Mac's Metal compiler is below nxnative's minimum (from 696b723af; before
+        // it, any compiler but the tested one stopped the build)
+        case .otherMetal: ["Metal compiler is below the minimum", "Metal compiler is not the one the shaders were tested with"]
         // build_ipa_from_nsp.py's KEYS_RED, nx_extract's lines for keys that can't open the files
         case .keys: ["prod.keys has no", "no title key for rights ID"]
         case .newGame: ["no game profile for"]

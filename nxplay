@@ -23,7 +23,7 @@
 #                  (and --bundle-id) after the game folder
 #   --fps          Apple's Metal performance HUD over the game (DM_METAL_HUD=1): frame rate, frame and GPU time, memory
 #   --fullscreen   start the game's window in full screen (DM_FULLSCREEN=1); ⌃⌘F or the green button leave it
-#   --allow-other-metal  build shaders with this Mac's Metal compiler even when nxnative tested another one
+#   --allow-other-metal  build shaders with this Mac's Metal compiler even when it's older than nxnative needs
 #                  (nxnative's own --allow-other-metal, passed to every build; issue #242)
 #   --lang <code>  game language for this run (DM_LANG: en-US, ja, fr, de, zh-Hans, ...); it must be one the game has
 #   --move-build   move the game's builds into the build folder (NXPLAY_BUILD_ROOT), from beside the game or from a

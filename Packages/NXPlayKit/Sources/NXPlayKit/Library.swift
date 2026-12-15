@@ -1233,9 +1233,6 @@ public final class Library {
         build runs, so turn off Keep This Build first.
         """
 
-    /// build_ipa_from_nsp.py's message when this Mac's Metal compiler isn't the tested one (dmsh_chain.lock).
-    nonisolated static let otherMetalMarker = "Metal compiler is not the one the shaders were tested with"
-
     /// App IDs are unique across all teams, so nxnative's default org.nxnative.<title ID> may already
     /// belong to someone else: put the team in it. Stable, so a reinstall updates the same app and keeps its saves.
     nonisolated static func bundleID(titleID: String, team: AppleTeam) -> String {

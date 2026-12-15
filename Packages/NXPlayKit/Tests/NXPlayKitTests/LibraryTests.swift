@@ -233,12 +233,21 @@ import Testing
         let job = job("Wonder", .failed(1))
         job.showScreenshot(
             [
-                "[RED] this Mac's Metal compiler is not the one the shaders were tested with (dm/gfx/tools/dmsh_chain.lock): …"
+                "this Mac's Metal compiler is below the minimum 32023.920 (Xcode 27.0): metal_macosx …"
             ], status: .failed(1))
 
         library.finished(job)
         #expect(library.failures[job.id]?.help.known == .otherMetal)
         #expect(library.failures[job.id]?.help.explanation.contains("Allow a Metal compiler") == true)
+
+        // an nxnative from before its minimum stopped at any compiler but the tested one
+        let older = self.job("Wonder", .failed(1))
+        older.showScreenshot(
+            [
+                "[RED] this Mac's Metal compiler is not the one the shaders were tested with (dm/gfx/tools/dmsh_chain.lock): …"
+            ], status: .failed(1))
+        library.finished(older)
+        #expect(library.failures[older.id]?.help.known == .otherMetal)
 
         library.allowOtherMetal = true
         library.finished(job)
