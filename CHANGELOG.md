@@ -11,6 +11,7 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 ### Changed
 
 - **A newer Xcode's Metal compiler builds again without a setting**: nxnative now stops a build only for a Metal compiler older than its minimum (Xcode 27.0), not for any but the one it tested. NX Play's failure card recognizes nxnative's new message, and the setting is now **Allow a Metal compiler older than nxnative needs**. `bin/setup --check` asks nxnative itself whether its builds go on.
+- **Stop asks the game to quit first**, as ⌘Q in the game does, the way nxnative now asks front ends to stop a game: a game that saves on its way out keeps its progress instead of losing what it hadn't written yet. A game that hasn't quit after 10 seconds is stopped as before, and **Force Stop** doesn't wait. Quitting NX Play while a game plays asks it the same way, and waits for it.
 
 ## 2.21.1 — 2026-12-13
 

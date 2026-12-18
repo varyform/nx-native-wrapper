@@ -4,6 +4,8 @@ import SwiftUI
 @main
 struct NXPlayApp: App {
     @State private var library = Library.forLaunch()
+    // a quit waits for playing games to save and quit
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
         Window("NX Play", id: "main") {

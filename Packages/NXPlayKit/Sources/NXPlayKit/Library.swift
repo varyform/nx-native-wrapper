@@ -379,7 +379,9 @@ public final class Library {
         #if DEBUG
             if let screenshots = Screenshots.fromArguments() { return screenshots.makeLibrary() }
         #endif
-        return Library()
+        let library = Library()
+        launched = library
+        return library
     }
 
     public convenience init(defaults: UserDefaults = .standard) {

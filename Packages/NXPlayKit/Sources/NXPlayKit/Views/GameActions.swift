@@ -37,7 +37,8 @@ struct GameActions: View {
                 Button("Cancel", systemImage: "xmark") { job?.cancel() }
                     .shortcut(".", if: inMenuBar)
             } else if active || inMenuBar {
-                Button("Stop", systemImage: "stop.fill") { job?.cancel() }
+                // while the game saves and quits, a second Stop doesn't wait for it
+                Button(job?.isQuitting == true ? "Force Stop" : "Stop", systemImage: "stop.fill") { job?.cancel() }
                     .disabled(!active)
                     .shortcut(".", if: inMenuBar)
             }

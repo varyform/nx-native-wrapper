@@ -70,7 +70,9 @@ struct LogPanel: View {
             }
             Spacer()
             if let job, job.status.isActive {
-                Button(job.kind == .play && !job.isBuilding ? "Stop" : "Cancel") { job.cancel() }
+                Button(
+                    job.kind == .play && !job.isBuilding ? (job.isQuitting ? "Force Stop" : "Stop") : "Cancel"
+                ) { job.cancel() }
             }
             if let job {
                 Button("Copy", systemImage: "doc.on.doc") {

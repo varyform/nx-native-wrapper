@@ -161,7 +161,10 @@ struct GameActionButton: View {
         if let job, job.status.isActive {
             let stops = job.kind == .play && !job.isBuilding
             // with an icon, so a tight card shows it alone instead of cutting the title short
-            compactButton(stops ? "Stop" : "Cancel", systemImage: stops ? "stop.fill" : "xmark", role: .cancel) {
+            compactButton(
+                stops ? (job.isQuitting ? "Force Stop" : "Stop") : "Cancel",
+                systemImage: stops ? "stop.fill" : "xmark", role: .cancel
+            ) {
                 job.cancel()
             }
         } else if game.isExtracted {

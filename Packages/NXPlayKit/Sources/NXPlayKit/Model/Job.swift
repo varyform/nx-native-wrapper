@@ -63,12 +63,14 @@ public final class Job: Identifiable {
 
     @ObservationIgnored let command: NXPlayCommand
     @ObservationIgnored var onFinish: ((Job) -> Void)?
-    @ObservationIgnored private var process: Process?
+    @ObservationIgnored private(set) var process: Process?
     @ObservationIgnored private var exitCode: Int32?
     @ObservationIgnored private var outputClosed = false
-    @ObservationIgnored private var cancelRequested = false
+    @ObservationIgnored var cancelRequested = false
     @ObservationIgnored private var ansi = ANSIParser()
     @ObservationIgnored private var output = BuildOutputReader()
+    /// Stop asked the game to quit and it has until quitGrace to do it (Job+Stop.swift): a second Stop doesn't wait.
+    public internal(set) var isQuitting = false
     /// Seconds between the escalating stop signals.
     @ObservationIgnored var stopGrace: TimeInterval = 5
     /// A build on another Mac, mirrored here without a process (Job+Mirror.swift).
@@ -190,42 +192,6 @@ public final class Job: Identifiable {
         try? input?.write(contentsOf: Data((answer.rawValue + "\n").utf8))
     }
 
-    /// Stops the whole process tree: Process puts the child in a process group of its own, so the
-    /// signals reach bash, the python build and its tools, or the game. SIGINT first (the build stops
-    /// cleanly on it), then SIGTERM and SIGKILL for what ignores it or outlives bash: a script's
-    /// background jobs ignore SIGINT.
-    public func cancel() {
-        if let remote {
-            remote.cancel()
-            return
-        }
-        switch status {
-        case .queued:
-            finish(.cancelled)
-        case .running:
-            guard let process, process.isRunning, !cancelRequested else { return }
-            cancelRequested = true
-            log.append([.own("nxplay: stopping…")])
-            let group = process.processIdentifier
-            if kill(-group, SIGINT) != 0 { process.interrupt() }
-            for (step, signal) in [SIGTERM, SIGKILL].enumerated() {
-                DispatchQueue.main.asyncAfter(deadline: .now() + stopGrace * Double(step + 1)) {
-                    _ = kill(-group, signal)
-                }
-            }
-        default:
-            break
-        }
-    }
-
-    /// The app is quitting: no grace period.
-    func terminate() {
-        if status == .queued { finish(.cancelled) }
-        guard let process, process.isRunning else { return }
-        cancelRequested = true
-        if kill(-process.processIdentifier, SIGTERM) != 0 { process.terminate() }
-    }
-
     #if DEBUG
         /// Screenshot mode: output as if nxplay had printed it, in the given state, without a process.
         func showScreenshot(_ lines: [String], status: Status) {
@@ -287,8 +253,9 @@ public final class Job: Identifiable {
         finish(cancelRequested ? .cancelled : exitCode == 0 ? .succeeded : .failed(exitCode))
     }
 
-    private func finish(_ status: Status) {
+    func finish(_ status: Status) {
         self.status = status
+        isQuitting = false
         finishedAt = .now
         ask = nil
         try? input?.close()
