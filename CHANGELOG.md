@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.23.1 — 2026-12-19
+
 ### Fixed
 
 - **Free Up Space shows an external or network drive's free space**: macOS gives no figure with purgeable space for those drives, and NX Play took that as none free, so the bar showed the drive as full.
