@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.23.0 — 2026-12-19
+
 ### Fixed
 
 - **macOS no longer takes NX Play itself for a game**, which let it turn Game Mode on while NX Play was in front: that holds back other apps, and can make their audio crackle. If macOS still shows Game Mode for NX Play after the update, turn it off once in the Game Overlay.
