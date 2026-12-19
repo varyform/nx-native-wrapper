@@ -84,11 +84,16 @@ extension CleanupVolume {
         guard let values = try? url.resourceValues(forKeys: keys),
             let volume = values.volume, let total = values.volumeTotalCapacity
         else { return nil }
-        // what System Settings counts as free: purgeable space included
-        let available =
-            values.volumeAvailableCapacityForImportantUsage ?? values.volumeAvailableCapacity.map(Int64.init) ?? 0
         return Info(
             id: volume.path, name: values.volumeLocalizedName ?? volume.lastPathComponent, total: Int64(total),
-            available: available)
+            available: available(
+                withPurgeable: values.volumeAvailableCapacityForImportantUsage, plain: values.volumeAvailableCapacity))
+    }
+
+    /// What System Settings counts as free: purgeable space included. macOS works that out for the Mac's own disk and
+    /// answers 0, not nil, for an external or a network drive, which then looked full: never less than the plain free
+    /// space.
+    static func available(withPurgeable: Int64?, plain: Int?) -> Int64 {
+        max(withPurgeable ?? 0, Int64(plain ?? 0))
     }
 }

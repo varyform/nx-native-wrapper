@@ -31,6 +31,14 @@ import Testing
         #expect(volumes[1].kinds.map(\.kind) == [.xcodeBuilds] && volumes[1].other == 550)
     }
 
+    /// An external or a network drive has 0 for the free space with purgeable space: it isn't full.
+    @Test func aDriveWithoutPurgeableSpaceShowsItsFreeSpace() {
+        #expect(CleanupVolume.available(withPurgeable: 0, plain: 546) == 546)
+        #expect(CleanupVolume.available(withPurgeable: 1018, plain: 929) == 1018)
+        #expect(CleanupVolume.available(withPurgeable: nil, plain: 546) == 546)
+        #expect(CleanupVolume.available(withPurgeable: nil, plain: nil) == 0)
+    }
+
     /// Sizes measured on disk can come to more than a volume reports used (clones, purgeable space): no less than 0.
     @Test func everythingElseIsNeverBelowZero() {
         let volumes = Cleanup.volumes(of: [Self.file("/a", 900, .build)]) { _ in Self.mac }
