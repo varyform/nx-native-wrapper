@@ -78,7 +78,9 @@ targets:
         # Info.plist's NXSourceRoot (AppHome.sourceRoot); bin/release empties it
         NX_SOURCE_ROOT: $(SRCROOT)
         INFOPLIST_KEY_CFBundleDisplayName: NX Play
-        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.games
+        # not a game: with the games category, macOS turns Game Mode on for NX Play itself, which holds back everything
+        # else (other apps' audio crackled over nxnative's own GUI); Info.plist's LSSupportsGameMode opts out too
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
         INFOPLIST_KEY_NSHumanReadableCopyright: "© 2026 Oleh Khomei. MIT License."
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # runs nxplay, python, git and the game from the user's folders: no sandbox
