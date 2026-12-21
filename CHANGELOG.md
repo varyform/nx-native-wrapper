@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.25.1 — 2026-12-21
+
 ### Added
 
 - **Cancel Waiting** under the Builds list takes every waiting build off the queue at once, say after Extract All or Update All Builds queued more than you wanted. The build that's running goes on.
