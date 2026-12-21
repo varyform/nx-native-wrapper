@@ -32,6 +32,15 @@ struct BuildQueueList: View {
                 ForEach(rows.finished) { BuildRow(job: $0).tag($0.game.id) }
             }
             .listStyle(.plain)
+            // below the list, not in it: in reach however long the queue is
+            if !rows.waiting.isEmpty {
+                Divider()
+                Button("Cancel Waiting (\(rows.waiting.count))", systemImage: "xmark") { library.cancelWaiting() }
+                    .help("Take every waiting build off the queue; the one running goes on")
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
         }
     }
 }

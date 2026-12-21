@@ -56,6 +56,31 @@ import Testing
         #expect(library.buildRows.finished.map(\.game.name) == ["A"])
     }
 
+    @Test func cancelWaitingEmptiesTheQueueAndLeavesTheRunningBuild() {
+        let library = library()
+        let running = job("Running", .rebuild, .running, in: library)
+        let done = job("Done", .extract, .succeeded, in: library)
+        let waiting = ["A", "B", "C"].map { job($0, .extract, .queued, in: library) }
+        library.cancelWaiting()
+        #expect(waiting.allSatisfy { $0.status == .cancelled })
+        #expect(running.status == .running && library.queue.isEmpty)
+        #expect(library.buildRows.waiting.isEmpty)
+        #expect(library.buildRows.finished.map(\.id) == [done.id])  // no row for each of them
+        #expect(!library.isBusy(waiting[0].game))
+    }
+
+    @Test func cancelWaitingOnBatteryStartsNothing() {
+        let library = library()
+        library.isOnBattery = { true }
+        library.buildsWaitForPower = true
+        let waiting = ["A", "B"].map { job($0, .extract, .queued, in: library) }
+        library.startNextExtraction()
+        #expect(library.waitingForPower)
+        library.cancelWaiting()
+        #expect(waiting.allSatisfy { $0.status == .cancelled })
+        #expect(!library.waitingForPower && !library.buildsWaitForPower && library.powerTimer == nil)
+    }
+
     @Test func finishedBuildsAreListedUntilCleared() {
         let library = library()
         let failed = job("Failed", .rebuild, .failed(1), in: library)

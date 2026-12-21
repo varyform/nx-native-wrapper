@@ -1091,7 +1091,7 @@ public final class Library {
 
     @ObservationIgnored var terminate: () -> Void = { NSApp.terminate(nil) }
 
-    private func quitIfIdle() {
+    func quitIfIdle() {
         guard quitsWhenIdle, isIdle else { return }
         terminate()
     }

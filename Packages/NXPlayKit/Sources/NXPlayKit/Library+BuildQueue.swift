@@ -56,6 +56,22 @@ extension Library {
         waitingHere.firstIndex { $0 === job }.map { $0 > 0 } ?? false
     }
 
+    /// Cancel Waiting: the running build goes on, and nothing starts after it. They leave the list rather than fill it
+    /// with a cancelled row for each game (Extract All and Update All Builds queue a whole library).
+    public func cancelWaiting() {
+        let waiting = waitingHere
+        guard !waiting.isEmpty else { return }
+        queue = []
+        clearedBuilds.formUnion(waiting.map(\.id))
+        for job in waiting {
+            // once for them all, below: finished(_:) reads the games folders again for each
+            job.onFinish = nil
+            job.cancel()
+        }
+        startNextExtraction()  // with none left, no longer waiting for the power adapter
+        quitIfIdle()
+    }
+
     /// Clear: the finished rows leave the list; each game keeps its log.
     public func clearFinishedBuilds() {
         clearedBuilds.formUnion(buildRows.finished.map(\.id))
