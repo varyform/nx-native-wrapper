@@ -117,6 +117,9 @@ public final class Cleanup {
     public var confirmation = ""
     public private(set) var phase: Phase = .idle
     @ObservationIgnored private var scans = 0
+    @ObservationIgnored var activity: ActivityLog?
+    /// The first scan's entry in the log, until everything is measured; the ones after measure little again.
+    @ObservationIgnored var scanID: ActivityLog.Entry.ID?
     @ObservationIgnored private var measuring: Task<Void, Never>?
     /// Sizes kept across launches; none in tests.
     @ObservationIgnored private let cache: SizeCache?
@@ -148,6 +151,7 @@ public final class Cleanup {
         let scan = scans
         let previous = phase
         if groups.isEmpty { phase = .scanning }
+        if scan == 1 { scanID = activity?.begin(.background, "Measure Games and Builds") }
         let known = Dictionary(
             files.filter { !$0.measuring }.map { ($0.url, $0.size) },
             uniquingKeysWith: { a, _ in a })
@@ -204,6 +208,8 @@ public final class Cleanup {
                     next()
                 }
             }
+            guard !Task.isCancelled, let self, scan == self.scans else { return }
+            self.logScan()
         }
     }
 
@@ -256,6 +262,7 @@ public final class Cleanup {
         let files = selectedFiles.filter { $0.blocked == nil }
         guard canDelete, !files.isEmpty else { return }
         phase = .deleting
+        let id = activity?.begin(.you, "Free Up Space", detail: names(of: files))
         let failures = await Task.detached {
             files.reduce(into: [URL: String]()) { failures, file in
                 do {
@@ -291,6 +298,7 @@ public final class Cleanup {
         let size = removed.reduce(0) { $0 + $1.size }
         selection = Set(failures.keys)
         confirmation = ""
+        if let id { logDeletion(id, count: removed.count, size: size, failures: failures) }
         phase =
             failures.isEmpty
             ? .done(count: removed.count, size: size)

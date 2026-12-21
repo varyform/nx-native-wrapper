@@ -19,6 +19,7 @@ extension Library {
 
     public func setMod(_ name: String, on: Bool, for game: Game) {
         guard var mods = gameMods[game.id], let index = mods.firstIndex(where: { $0.name == name }) else { return }
+        activity.record(.you, on ? "Turn On Mod" : "Turn Off Mod", subject: game.name, detail: name)
         mods[index].isOn = on
         saveMods(mods, for: game)
     }
@@ -31,6 +32,7 @@ extension Library {
         let mod = mods.remove(at: from)
         let to = target.flatMap { target in mods.firstIndex { $0.name == target } } ?? mods.endIndex
         mods.insert(mod, at: to)
+        activity.record(.you, "Reorder Mods", subject: game.name, detail: "\(name) to place \(to + 1)")
         saveMods(mods, for: game)
     }
 
@@ -52,6 +54,7 @@ extension Library {
             canTrashMod(mods[index], for: game)
         else { return }
         try remove(mods[index].folder)
+        activity.record(.you, "Move Mod to Trash", subject: game.name, detail: name)
         mods.remove(at: index)
         saveMods(mods, for: game)
     }

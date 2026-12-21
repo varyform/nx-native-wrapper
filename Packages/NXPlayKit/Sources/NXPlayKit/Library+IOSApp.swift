@@ -11,6 +11,7 @@ public struct IOSAppInstall: Sendable {
     public var status = "Starting…"
     /// A failure's last lines (xcodebuild's error, devicectl's refusal).
     public var lastLines: [String] = []
+    var activityID: ActivityLog.Entry.ID?
 }
 
 extension Library {
@@ -24,7 +25,9 @@ extension Library {
 
     public func installIOSApp(on device: Device) {
         guard iosAppInstall?.state != .running, let script = Self.iosAppScript else { return }
+        let id = activity.begin(.you, "Install NX Play for iPhone & iPad", subject: device.name)
         iosAppInstall = IOSAppInstall(device: device)
+        iosAppInstall?.activityID = id
         var environment = NXPlayCommand.environment(nxnative: nxnativePath, keys: keysPath)
         // the project is generated and built there, never in the bundle
         environment["NXPLAY_IOS_WORK"] = AppHome.folder.appending(path: "iOS").path
@@ -60,6 +63,7 @@ extension Library {
         } catch {
             iosAppInstall?.state = .failed
             iosAppInstall?.status = "Couldn't start the install: \(error.localizedDescription)"
+            activity.end(id, .failed, detail: error.localizedDescription)
         }
     }
 
@@ -79,5 +83,8 @@ extension Library {
         install.state = code == 0 ? .succeeded : .failed
         if code != 0 { install.status = "Failed (exit \(code)): the last lines say why" }
         iosAppInstall = install
+        if let id = install.activityID {
+            activity.end(id, code == 0 ? .done : .failed, detail: code == 0 ? "" : "exit \(code)")
+        }
     }
 }

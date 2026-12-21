@@ -37,12 +37,16 @@ extension Library {
         failures[job.id] = report
         let repo = URL(filePath: nxnativeRepo(for: job.game), directoryHint: .isDirectory)
         let jobID = job.id
+        let start = Date.now, name = job.game.name
         Task {
             let newer = await Task.detached(priority: .utility) {
                 ProfileNews.fetch(repo: repo)
                 return ProfileNews.newer(repo: repo, titleID: id)
             }.value
             failures[jobID]?.newer = newer
+            activity.record(
+                .background, "Look for Fixes in nxnative", subject: name,
+                detail: newer.isEmpty ? "none newer" : Self.count(newer.count, "newer commit"), since: start)
         }
         guard lookUpIssues else {
             failures[jobID]?.issuesChecked = true
@@ -51,6 +55,10 @@ extension Library {
         Task {
             let issues = await NXNativeIssues.shared.issues(titleID: id)
             failures[jobID]?.issues = issues
+            activity.record(
+                .background, "Look Up nxnative's Issues", subject: name,
+                detail: issues.map { Self.count($0.count, "issue") } ?? "GitHub didn't answer",
+                state: issues == nil ? .warning : .done, since: start)
             failures[jobID]?.issuesChecked = true
         }
     }

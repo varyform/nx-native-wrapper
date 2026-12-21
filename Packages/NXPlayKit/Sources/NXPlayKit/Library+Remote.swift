@@ -78,6 +78,7 @@ extension Library {
 
     public func renewRemoteToken() {
         remoteToken = Self.newRemoteToken()
+        activity.record(.you, "New Pairing Code", detail: "for iPhones and iPads")
     }
 
     /// Starts or stops the server to match the setting; never in screenshot mode.
@@ -164,7 +165,7 @@ extension Library {
         guard game.canBuildFromFiles else {
             return .error(422, "\(game.name) has no game files to build from, and its build can\u{2019}t stand in for them")
         }
-        run(.install(device), game, select: false)
+        run(.install(device), game, select: false, askedBy: "NX Play on an iPhone or iPad")
         guard let job = job(for: game), job.kind == .install(device) else {
             return .error(500, problem ?? "The install didn't start")
         }

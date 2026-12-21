@@ -122,6 +122,7 @@ public final class Uninstaller {
         folder(
             "http", "Web storage", "Cookies and caches of GitHub requests",
             library.appending(path: "HTTPStorages/\(domain)"))
+        folder("logs", "Logs", "The activity log", library.appending(path: "Logs/NX Play"))
         folder(
             "state", "Window state", "Where the windows were",
             library.appending(path: "Saved Application State/\(domain).savedState"))

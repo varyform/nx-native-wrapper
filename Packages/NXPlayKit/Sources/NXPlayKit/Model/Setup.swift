@@ -34,7 +34,12 @@ public final class Setup {
     private let environment: () -> [String: String]
     private let script: URL?
 
+    /// The library's log; none in tests.
+    @ObservationIgnored private var activity: ActivityLog?
+    @ObservationIgnored private var activityID: ActivityLog.Entry.ID?
+
     public init(library: Library) {
+        activity = library.activity
         script =
             AppHome.setupProject?.appending(path: "setup")
             ?? AppHome.sourceRoot?.appending(path: "bin/setup")
@@ -64,6 +69,7 @@ public final class Setup {
         phase = install ? .installing : .checking
         if install { log = LogBuffer() }
         parser = SetupParser()
+        activityID = activity?.begin(.you, install ? "Run Setup" : "Check Setup")
         let process = Process()
         process.executableURL = URL(filePath: "/bin/bash")
         let developer = AppHome.sourceRoot != nil
@@ -97,6 +103,7 @@ public final class Setup {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.succeeded = code == 0
+                    self.logEnd(code == 0)
                     self.phase = .idle
                     self.process = nil
                     self.onFinish?()
@@ -111,7 +118,17 @@ public final class Setup {
             log.append(["setup: cannot run \(script.path): \(error.localizedDescription)"])
             phase = .idle
             succeeded = false
+            logEnd(false)
         }
+    }
+
+    private func logEnd(_ succeeded: Bool) {
+        guard let activityID else { return }
+        let missing = missing.count
+        activity?.end(
+            activityID, succeeded ? .done : missing > 0 ? .warning : .failed,
+            detail: missing > 0 ? "\(missing) missing" : "")
+        self.activityID = nil
     }
 
     /// Called when a run ends: the library looks at nxnative and the Python environment again.

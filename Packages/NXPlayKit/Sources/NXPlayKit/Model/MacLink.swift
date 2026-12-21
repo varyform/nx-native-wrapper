@@ -23,13 +23,19 @@ import SystemConfiguration
     public var hostEnabled: Bool {
         didSet {
             defaults.set(hostEnabled, forKey: Self.hostEnabledKey)
+            library?.logSetting("Allow remote builds", oldValue, hostEnabled)
             applyHost()
         }
     }
     public private(set) var pairingCode = ""
     /// The Macs allowed to build here.
     public private(set) var clients: [PairedMac] = []
-    public private(set) var hostProblem: String?
+    public private(set) var hostProblem: String? {
+        didSet {
+            guard let hostProblem, hostProblem != oldValue else { return }
+            library?.activity.record(.background, "Serve Remote Builds", detail: hostProblem, state: .failed)
+        }
+    }
     @ObservationIgnored private var host: MacLinkHost?
 
     // MARK: Macs this one builds on
@@ -37,7 +43,9 @@ import SystemConfiguration
     public internal(set) var hosts: [PairedMac]
     /// NX Play on other Macs of this network with remote builds allowed.
     public private(set) var discovered: [DiscoveredMac] = []
-    public private(set) var connections: [String: Connection] = [:]
+    public private(set) var connections: [String: Connection] = [:] {
+        didSet { logConnections(before: oldValue) }
+    }
     /// Each host's library, as it last answered.
     public private(set) var snapshots: [String: MacSnapshot] = [:]
     /// Each host's builds, by its game ids, mirrored (Job+Mirror.swift).
@@ -93,6 +101,7 @@ import SystemConfiguration
         host.onChange = { [weak self, weak host] in
             guard let self, let host else { return }
             self.pairingCode = host.pairingCode
+            self.logClients(before: self.clients, now: host.clients)
             self.clients = host.clients
             self.hostProblem = host.problem
         }
@@ -106,6 +115,7 @@ import SystemConfiguration
     }
 
     public func removeClient(_ client: PairedMac) {
+        library?.activity.record(.you, "Unpair Mac", subject: client.name)
         host?.removeClient(id: client.id)
     }
 
@@ -132,6 +142,7 @@ import SystemConfiguration
         stopPolling(paired.id)
         hosts.removeAll { $0.id == paired.id }
         hosts.append(paired)
+        library?.activity.record(.you, "Pair Mac", subject: paired.name)
         store.saveHosts(hosts)
         applyBrowser()
         startPolling(paired)
@@ -139,6 +150,7 @@ import SystemConfiguration
 
     public func unpair(_ host: PairedMac) {
         let client = clientsByHost[host.id]
+        library?.activity.record(.you, "Unpair Mac", subject: host.name)
         stopPolling(host.id)
         hosts.removeAll { $0.id == host.id }
         store.saveHosts(hosts)
@@ -252,10 +264,15 @@ import SystemConfiguration
     public func build(_ game: RemoteGame, rebuild: Bool, on id: String) {
         guard let client = clientsByHost[id] else { return }
         problem = nil
+        let mac = hosts.first { $0.id == id }?.name ?? ""
+        let entry = library?.activity.begin(
+            .you, rebuild ? "Ask for a Rebuild" : "Ask for a Build", subject: game.name, detail: "on \(mac)")
         Task {
             do {
                 try await client.build(game.id, rebuild: rebuild)
+                if let entry { library?.activity.end(entry) }
             } catch {
+                if let entry { library?.activity.end(entry, .failed, detail: error.localizedDescription) }
                 problem = "\(game.name): \(error.localizedDescription)"
             }
         }

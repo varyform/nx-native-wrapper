@@ -13,6 +13,7 @@ extension Library {
             return defaults.string(forKey: Keys.buttonMap).flatMap(ButtonMap.init(spec:)) ?? ButtonMap()
         }
         set {
+            activity.settingChanged("Buttons", from: Self.said(buttonMap), to: Self.said(newValue))
             if newValue.isDefault {
                 defaults.removeObject(forKey: Keys.buttonMap)
             } else {
@@ -20,6 +21,11 @@ extension Library {
             }
             choicesRevision += 1
         }
+    }
+
+    /// A map as the activity log says it.
+    private static func said(_ map: ButtonMap?) -> String {
+        map.map { $0.isDefault ? "as they are" : $0.spec } ?? "as in Settings"
     }
 
     /// The game's own map; nil when it follows the global one, or its saved value isn't one the host takes.
@@ -33,6 +39,8 @@ extension Library {
     public func setOwnButtonMap(_ map: ButtonMap?, for game: Game) {
         guard let store = gameStore(game) else { return }
         let key = SavedChoices.key(Self.padMap)
+        activity.settingChanged(
+            "Buttons", from: Self.said(ownButtonMap(for: game)), to: Self.said(map), game: game.name)
         if let map {
             store.set(map.isDefault ? "A=A" : map.spec, forKey: key)
         } else {

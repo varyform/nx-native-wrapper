@@ -46,6 +46,7 @@ extension Library {
 
     /// The builds there stay, out of the library: the player's choice in Settings.
     public func forgetFormerBuildRoot(_ path: String) {
+        activity.record(.you, "Forget Build Folder", detail: path)
         formerBuildRootPaths.removeAll { $0 == path }
         refreshInBackground()
     }

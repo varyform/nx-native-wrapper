@@ -62,11 +62,13 @@ extension Library {
         let waiting = waitingHere
         guard !waiting.isEmpty else { return }
         queue = []
+        activity.record(.you, "Cancel Waiting", detail: Self.count(waiting.count, "build"))
         clearedBuilds.formUnion(waiting.map(\.id))
         for job in waiting {
             // once for them all, below: finished(_:) reads the games folders again for each
             job.onFinish = nil
             job.cancel()
+            logEnd(of: job)
         }
         startNextExtraction()  // with none left, no longer waiting for the power adapter
         quitIfIdle()

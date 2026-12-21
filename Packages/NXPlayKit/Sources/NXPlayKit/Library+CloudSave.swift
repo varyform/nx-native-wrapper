@@ -46,8 +46,17 @@ extension Library {
         else { return run(.play, game, appSave: appSave) }
         guard checkingCloudSaves.insert(game.id).inserted else { return }
         let save = AccountUsers.saveFolder(base, slot: user)
+        let start = Date.now
         Task {
             let check = await Self.checkCloud(save: save, cloud: cloud, titleID: id, device: user == 1)
+            let (state, found): (ActivityLog.State, String) =
+                switch check {
+                case .nothingToChoose: (.done, "")
+                case .cloudUnread: (.warning, "the cloud didn't answer")
+                case .bothChanged: (.done, "both changed: asked which to keep")
+                }
+            activity.record(
+                .background, "Compare Cloud Save", subject: game.name, detail: found, state: state, since: start)
             checkingCloudSaves.remove(game.id)
             switch check {
             case .nothingToChoose:
@@ -64,6 +73,12 @@ extension Library {
     public func answerCloudSaveQuestion(_ choice: CloudSaveQuestion.Row?) {
         guard let question = cloudSaveQuestion else { return }
         cloudSaveQuestion = nil
+        let said = switch choice {
+        case .here: "this Mac's"
+        case .cloud: "the cloud's"
+        case .cancel, nil: "neither: didn't play"
+        }
+        activity.record(.you, "Choose Save", subject: question.game.name, detail: said)
         let hash = question.cloud.hash
         switch choice {
         case .here: run(.play, question.game, appSave: question.appSave, cloudChoice: .here(hash))

@@ -23,13 +23,25 @@ extension Library {
     /// so one that's current takes seconds.
     public func updateAll(onlyWhilePluggedIn: Bool) {
         buildsWaitForPower = onlyWhilePluggedIn
-        for game in updatableGames { run(.extract, game, select: false) }
+        let games = updatableGames
+        activity.record(
+            .you, "Update All Builds",
+            detail: Self.count(games.count, "game") + (onlyWhilePluggedIn ? ", only while plugged in" : ""))
+        for game in games { run(.extract, game, select: false) }
         startNextExtraction()
     }
 
     /// While waiting on battery, looks again every 30 seconds for the adapter.
     func setWaitingForPower(_ waiting: Bool) {
-        if waitingForPower != waiting { waitingForPower = waiting }
+        if waitingForPower != waiting {
+            waitingForPower = waiting
+            if waiting {
+                powerWait = activity.begin(.background, "Wait for the Power Adapter")
+            } else if let powerWait {
+                activity.end(powerWait)
+                self.powerWait = nil
+            }
+        }
         if waiting, powerTimer == nil {
             powerTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) {
                 [weak self] _ in

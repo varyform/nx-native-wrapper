@@ -20,6 +20,8 @@
         case transferSaves = "transfer-saves"
         /// The Install & IPA window: the game files apart, signed with a certificate.
         case installIPA = "install-ipa"
+        /// Sample entries of every kind (Screenshots+Activity.swift).
+        case activityLog = "activity-log"
     }
 
     @MainActor
@@ -109,6 +111,9 @@
                 }
             case .freeUpSpace, .settings:
                 break  // RootView opens their windows
+            case .activityLog:
+                library.activity.showScreenshot(
+                    Self.activity(games: extracted.isEmpty ? library.games : extracted, version: library.updater.currentVersion))
             case .devices:
                 library.settingsTab = .devices
                 library.remoteEnabled = true  // no server in screenshot mode (applyRemote)
@@ -289,6 +294,7 @@
                 windows.first { $0.title == "NX Play" }
                 ?? windows.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
             let ownWindow = scene == .settings || scene == .devices || scene == .freeUpSpace || scene == .installIPA
+                || scene == .activityLog
             if let main, !ownWindow {
                 main.setContentSize(Self.windowSize)
                 main.center()
@@ -317,6 +323,11 @@
             // a few games under them
             if scene == .freeUpSpace, let target {
                 target.setContentSize(NSSize(width: Self.windowSize.width, height: 860))
+                target.center()
+            }
+            // it too opens as it was last left; room for a day and a half of entries
+            if scene == .activityLog, let target {
+                target.setContentSize(NSSize(width: 1160, height: 900))
                 target.center()
             }
             target?.makeKeyAndOrderFront(nil)

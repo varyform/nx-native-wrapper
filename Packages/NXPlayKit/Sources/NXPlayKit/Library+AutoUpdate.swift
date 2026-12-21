@@ -17,7 +17,7 @@ extension Library {
 
     func installUpdateIfIdle() {
         guard installUpdatesWhenIdle, case .ready = updater.state, !quitsWhenIdle, isIdle, !isInUse else { return }
-        restartToUpdate()
+        restartToUpdate(byItself: true)
     }
 
     /// NX Play is in front and was used lately; a controller counts, as Console Mode is played from the sofa.

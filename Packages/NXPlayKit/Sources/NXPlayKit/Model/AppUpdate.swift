@@ -39,6 +39,7 @@ public final class AppUpdater {
     @ObservationIgnored private let teamID: String?
     @ObservationIgnored private let bundleID: String
     @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored weak var activity: ActivityLog?
     @ObservationIgnored private var relaunchAfterInstall = false
     /// A faked state (tests, screenshots, -NXPlayPreviewUpdate): quitting installs nothing, whatever is staged.
     @ObservationIgnored private var previewing = false
@@ -57,20 +58,23 @@ public final class AppUpdater {
     /// Checks now and once a day, while the app runs.
     func start() {
         guard isEnabled, timer == nil else { return }
-        Task { await check() }
+        Task { await check(byItself: true) }
         timer = Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { [weak self] _ in
-            Task { @MainActor in await self?.check() }
+            Task { @MainActor in await self?.check(byItself: true) }
         }
     }
 
-    public func check() async {
+    /// `byItself`: at launch and once a day, rather than asked by the player.
+    public func check(byItself: Bool = false) async {
         guard isEnabled else { return }
+        let source = byItself ? ActivityLog.Source.background : .you
         // opened from the DMG or from Downloads, macOS runs a read-only copy (App Translocation): nothing to replace
         guard !bundle.path.contains("/AppTranslocation/"),
             FileManager.default.isWritableFile(atPath: bundle.deletingLastPathComponent().path)
         else {
             problem = Self.moveToApplications
             state = .failed(Self.moveToApplications)
+            activity?.record(source, "Check for Updates", detail: Self.moveToApplications, state: .failed)
             return
         }
         problem = nil
@@ -79,6 +83,8 @@ public final class AppUpdater {
         default: break
         }
         state = .checking
+        // the check, then the download: the one that fails says why
+        var step = activity?.begin(source, "Check for Updates")
         do {
             let (data, response) = try await URLSession.shared.data(from: Self.latestRelease)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
@@ -89,14 +95,20 @@ public final class AppUpdater {
                 Self.isNewer(release.version, than: currentVersion)
             else {
                 state = .upToDate
+                if let step { activity?.end(step, detail: "up to date") }
                 return
             }
+            if let step { activity?.end(step, detail: "\(release.version) is out") }
+            step = activity?.begin(.background, "Download Update", detail: release.version)
             state = .downloading(version: release.version)
             try await fetch(release)
             state = .ready(version: release.version, notes: whatsNew(in: release))
             readySince = .now
+            if let step { activity?.end(step, detail: "installs when NX Play quits") }
         } catch {
-            state = .failed((error as? UpdateError)?.message ?? error.localizedDescription)
+            let message = (error as? UpdateError)?.message ?? error.localizedDescription
+            state = .failed(message)
+            if let step { activity?.end(step, .failed, detail: message) }
         }
     }
 

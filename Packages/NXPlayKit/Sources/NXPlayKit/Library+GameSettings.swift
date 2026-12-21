@@ -32,6 +32,7 @@ extension Library {
 
     /// A game's own value, or nil to follow the global one again.
     public func setOwn(_ value: String?, _ setting: LauncherSetting, for game: Game) {
+        logChoice(setting.env, own(setting, for: game), value, game: game)
         if setting.env == Self.frameRateTrial {
             return setFrameRateTrial(value.flatMap { setting.accepts($0) ? $0 : nil }, for: game)
         }
@@ -44,6 +45,7 @@ extension Library {
     /// Reset to tested defaults does).
     public func clearOwn(_ settings: LauncherSettings, for game: Game) {
         guard let choices = choices(for: game) else { return }
+        activity.record(.you, "Use Global Settings", subject: game.name)
         settings.settings.forEach { choices.set(nil, for: $0.env) }
         choices.set(nil, for: Self.padMap)
         if settings[Self.frameRateTrial] != nil { setFrameRateTrial(nil, for: game) }
@@ -52,6 +54,7 @@ extension Library {
 
     /// A global value, or nil for each game's own default.
     public func setGlobal(_ value: String?, for env: String) {
+        logChoice(env, globalChoices[env], value)
         globalChoices[env] = value
     }
 
@@ -252,11 +255,15 @@ extension Library {
             return env
         }
         let folders = stale.map(\.folder.path)
+        let id = activity.begin(
+            .background, "List Game Settings", subject: stale.count == 1 ? stale[0].name : "",
+            detail: stale.count == 1 ? "" : Self.count(stale.count, "game"))
         await Task.detached {
             for (folder, env) in zip(folders, environment) {
                 Self.runQuietly(script, ["--settings", folder], environment: env)
             }
         }.value
+        activity.end(id)
         readSettingsLists()
     }
 

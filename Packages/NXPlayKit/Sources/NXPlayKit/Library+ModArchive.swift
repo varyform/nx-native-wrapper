@@ -31,6 +31,8 @@ extension Library {
             }
         } catch {
             await removeStaging(staging).value
+            activity.record(
+                .you, "Add Mod", subject: game.name, detail: error.localizedDescription, state: .failed)
             modArchives[game.id] = .done(
                 title: "Couldn\u{2019}t Add the Mod",
                 message: "\u{201C}\(name)\u{201D} wasn\u{2019}t added: \(error.localizedDescription)")
@@ -70,6 +72,8 @@ extension Library {
     private func install(_ unpacked: ModArchive.Unpacked, for game: Game) -> Task<Void, Never> {
         do {
             let names = try moveMods(unpacked, for: game)
+            activity.record(
+                .you, "Add Mod", subject: game.name, detail: names.joined(separator: ", ") + " from \(unpacked.archive)")
             modArchives[game.id] =
                 names.count > 1
                 ? .done(
@@ -78,6 +82,8 @@ extension Library {
                         "Added \(names.count) mods from \u{201C}\(unpacked.archive)\u{201D}. They\u{2019}re off, since they\u{2019}re likely alternatives: turn on the one you want."
                 ) : nil
         } catch {
+            activity.record(
+                .you, "Add Mod", subject: game.name, detail: error.localizedDescription, state: .failed)
             modArchives[game.id] = .done(
                 title: "Couldn\u{2019}t Add the Mod",
                 message: "\u{201C}\(unpacked.archive)\u{201D} wasn\u{2019}t added: \(error.localizedDescription)")

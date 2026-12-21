@@ -79,11 +79,26 @@ public final class Library {
             refresh()
         }
     }
-    public var nxnativePath: String { didSet { defaults.set(nxnativePath, forKey: Keys.nxnative) } }
-    public var keysPath: String { didSet { defaults.set(keysPath, forKey: Keys.keys) } }
+    public var nxnativePath: String {
+        didSet {
+            defaults.set(nxnativePath, forKey: Keys.nxnative)
+            logSetting("nxnative folder", oldValue, nxnativePath)
+        }
+    }
+    public var keysPath: String {
+        didSet {
+            defaults.set(keysPath, forKey: Keys.keys)
+            logSetting("prod.keys", oldValue, keysPath)
+        }
+    }
     /// A folder of this Mac's own for new builds (nxplay's NXPLAY_BUILD_ROOT, Library+BuildRoot.swift); empty puts them
     /// in the game folder, as before.
-    public var buildRootPath: String { didSet { defaults.set(buildRootPath, forKey: Keys.buildRoot) } }
+    public var buildRootPath: String {
+        didSet {
+            defaults.set(buildRootPath, forKey: Keys.buildRoot)
+            logSetting("Build folder", oldValue, buildRootPath)
+        }
+    }
     /// The build folder as it was last settled on (Library+BuildRoot's settleBuildRoot): the field changes at each key.
     var settledBuildRootPath: String { didSet { defaults.set(settledBuildRootPath, forKey: Keys.settledBuildRoot) } }
     /// Build folders set before that still hold builds: their games play from them until moved (formerBuildRoots).
@@ -92,15 +107,24 @@ public final class Library {
     }
     /// A clone of the player's private repository that saves are backed up to while games play; empty for none.
     public var saveBackupPath: String {
-        didSet { defaults.set(saveBackupPath, forKey: Keys.saveBackup) }
+        didSet {
+            defaults.set(saveBackupPath, forKey: Keys.saveBackup)
+            logSetting("Save backup", oldValue, saveBackupPath)
+        }
     }
     /// Cloud saves (nxnative's DM_SAVE_SYNC): the folder the games' saves sync through, `icloud` for iCloud Drive ›
     /// nxnative Saves, empty for off. Each game keeps its own `<title ID>/save.dmsync` there, which its iPhone app
     /// syncs with too.
-    public var cloudSaves: String { didSet { defaults.set(cloudSaves, forKey: Keys.cloudSaves) } }
+    public var cloudSaves: String {
+        didSet {
+            defaults.set(cloudSaves, forKey: Keys.cloudSaves)
+            logSetting("Cloud saves", oldValue, cloudSaves)
+        }
+    }
     public var controllerPlayers: ControllerPlayers {
         didSet {
             defaults.set(controllerPlayers.rawValue, forKey: Keys.controllerPlayers)
+            logSetting("Players", oldValue.rawValue, controllerPlayers.rawValue)
             applyControllerPlayers()
         }
     }
@@ -108,7 +132,10 @@ public final class Library {
     /// Controllers stay the game's while another app is in front (DM_PAD_BACKGROUND), and the game keeps running
     /// (DM_FOCUS_KEEP): without the second, games that pause out of focus would sit still with their controllers.
     public var controllersInBackground: Bool {
-        didSet { defaults.set(controllersInBackground, forKey: Keys.controllersInBackground) }
+        didSet {
+            defaults.set(controllersInBackground, forKey: Keys.controllersInBackground)
+            logSetting("Controllers work while another app is in front", oldValue, controllersInBackground)
+        }
     }
 
     private func applyControllerPlayers() {
@@ -137,23 +164,35 @@ public final class Library {
     /// Build shaders with this Mac's Metal compiler when nxnative tested another (its --allow-other-metal):
     /// off by default, as nxnative's; a newer Xcode than nxnative's tested one stops every build otherwise.
     public var allowOtherMetal: Bool {
-        didSet { defaults.set(allowOtherMetal, forKey: Keys.allowOtherMetal) }
+        didSet {
+            defaults.set(allowOtherMetal, forKey: Keys.allowOtherMetal)
+            logSetting("Allow another Metal compiler", oldValue, allowOtherMetal)
+        }
     }
     /// A shader a game's build lacks is translated when the game first uses it (nxplay's NXPLAY_NVN_RUNTIME,
     /// nxnative's runtime translator): off by default while nxnative tests it.
     public var translatesMissingShaders: Bool {
-        didSet { defaults.set(translatesMissingShaders, forKey: Keys.translatesMissingShaders) }
+        didSet {
+            defaults.set(translatesMissingShaders, forKey: Keys.translatesMissingShaders)
+            logSetting("Translate missing shaders while playing", oldValue, translatesMissingShaders)
+        }
     }
     /// A failed build or play looks for nxnative's GitHub issues about the game (NXNativeIssues): on by default, and
     /// only the title ID leaves the Mac.
     public var lookUpIssues: Bool {
-        didSet { defaults.set(lookUpIssues, forKey: Keys.lookUpIssues) }
+        didSet {
+            defaults.set(lookUpIssues, forKey: Keys.lookUpIssues)
+            logSetting("Look up nxnative's issues", oldValue, lookUpIssues)
+        }
     }
     /// nxnative's prewarm contributions: a game's Mac and iPhone apps send the pipelines it prepared (pso_user.tsv),
     /// its title ID and version to nxnative's inbox. On by default, as nxnative's own switch, which is in the Mac
     /// app's settings window that a play skips: NX Play's Settings set it instead (nxplay's NXPLAY_PREWARM_UPLOAD).
     public var contributesPrewarmLists: Bool {
-        didSet { defaults.set(contributesPrewarmLists, forKey: Keys.contributesPrewarmLists) }
+        didSet {
+            defaults.set(contributesPrewarmLists, forKey: Keys.contributesPrewarmLists)
+            logSetting("Contribute prewarm lists", oldValue, contributesPrewarmLists)
+        }
     }
     /// Why each failed job failed (Library+FailureHelp.swift), by job.
     public internal(set) var failures: [Job.ID: FailureReport] = [:]
@@ -165,6 +204,7 @@ public final class Library {
     public var installUpdatesWhenIdle: Bool {
         didSet {
             defaults.set(installUpdatesWhenIdle, forKey: Keys.installUpdatesWhenIdle)
+            logSetting("Install updates automatically when idle", oldValue, installUpdatesWhenIdle)
             installUpdateIfIdle()
         }
     }
@@ -172,7 +212,12 @@ public final class Library {
     /// Preferred game language (a DM_LANG code), the global one; empty keeps each game's build language.
     public var language: String { globalChoices["DM_LANG"] ?? "" }
     /// The Apple team that signs device installs; empty picks the first paid one Xcode knows.
-    public var teamID: String { didSet { defaults.set(teamID, forKey: Keys.team) } }
+    public var teamID: String {
+        didSet {
+            defaults.set(teamID, forKey: Keys.team)
+            logSetting("Apple team", oldValue, teamID)
+        }
+    }
     /// The log panel under the games; it opens by itself when a job fails.
     public var showsLog: Bool { didSet { defaults.set(showsLog, forKey: Keys.showsLog) } }
     /// The log panel's height in points, as last dragged.
@@ -194,13 +239,16 @@ public final class Library {
     public var genre: String?
 
     public internal(set) var teams: [AppleTeam] = []
-    public internal(set) var devices: [Device] = []
+    public internal(set) var devices: [Device] = [] {
+        didSet { logDevices(before: oldValue) }
+    }
     public private(set) var isLoadingDevices = false
 
     /// Settings › Devices › iPhone & iPad App: the server the iOS app installs games through (Library+Remote.swift).
     public var remoteEnabled: Bool {
         didSet {
             defaults.set(remoteEnabled, forKey: Keys.remoteEnabled)
+            logSetting("Let iPhones and iPads install games", oldValue, remoteEnabled)
             applyRemote()
         }
     }
@@ -214,7 +262,12 @@ public final class Library {
         didSet { defaults.set(deviceGames, forKey: Keys.deviceGames) }
     }
     /// Why the iOS app's server isn't listening.
-    public internal(set) var remoteProblem: String?
+    public internal(set) var remoteProblem: String? {
+        didSet {
+            guard let remoteProblem, remoteProblem != oldValue else { return }
+            activity.record(.background, "Serve iPhones and iPads", detail: remoteProblem, state: .failed)
+        }
+    }
     @ObservationIgnored var remoteServer: RemoteServer?
     /// Optional local override when another app owns the default port (Settings › Devices). Bonjour advertises this
     /// port too, and the pairing QR code carries it. A change restarts the server.
@@ -222,6 +275,7 @@ public final class Library {
         didSet {
             guard remotePort != oldValue else { return }
             defaults.set(remotePort == RemoteServer.defaultPort ? nil : Int(remotePort), forKey: Keys.remotePort)
+            logSetting("Port for iPhones and iPads", String(oldValue), String(remotePort))
             restartRemote()
         }
     }
@@ -250,7 +304,10 @@ public final class Library {
     public var updatePrompt: UpdatePrompt?
     /// What Play does when nxnative has new code for a game built with older code (Settings › General).
     public var updateBeforePlay: UpdateBeforePlay {
-        didSet { defaults.set(updateBeforePlay.rawValue, forKey: Keys.updateBeforePlay) }
+        didSet {
+            defaults.set(updateBeforePlay.rawValue, forKey: Keys.updateBeforePlay)
+            logSetting("When nxnative has new code", oldValue.rawValue, updateBeforePlay.rawValue)
+        }
     }
     /// The save choices kept with "Don't ask again", by title ID; Game Settings asks again.
     public internal(set) var saveChoices: [String: SaveChoice] {
@@ -331,6 +388,14 @@ public final class Library {
     /// The games folders' ids (SharedFolders), read once.
     @ObservationIgnored var sharedFolderIDs: [URL: String] = [:]
 
+    /// What the player asked for and what NX Play did by itself (Library+Activity.swift, Tools › Activity Log).
+    public let activity: ActivityLog
+    /// The games were read once: from then on the ones that come and go are logged.
+    @ObservationIgnored var hasReadGames = false
+    @ObservationIgnored var slowReadLogged = Date.distantPast
+    @ObservationIgnored var sleepObservers: [any NSObjectProtocol] = []
+    @ObservationIgnored var asleepSince: Date?
+
     @ObservationIgnored let defaults: UserDefaults
     /// The builds waiting their turn, in the order they start; observed, as the log's Builds list shows that order
     /// and the player can change it (Library+BuildQueue.swift).
@@ -378,6 +443,8 @@ public final class Library {
         self.defaults = defaults
         self.isScreenshot = isScreenshot
         self.artwork = artwork
+        // tests and screenshots leave this Mac's log alone
+        activity = ActivityLog(file: isScreenshot ? nil : ActivityLog.standardFile)
         // screenshots and tests pair with nothing: a store of their own, not this Mac's
         macLink = MacLink(
             defaults: defaults,
@@ -446,10 +513,14 @@ public final class Library {
             MainActor.assumeIsolated {
                 self?.stopAll()
                 self?.updater.installOnQuit()
+                self?.activity.quit()
             }
         }
         gamepad.onCommand = { [weak self] in self?.handle($0) }
+        updater.activity = activity
         if !isScreenshot {
+            logLaunch()
+            observeSleep()
             observeInstall()
             observeVolumes()
             if let preview = AppUpdater.requestedPreview {
@@ -514,9 +585,11 @@ public final class Library {
 
     /// Reads the games from the disk now; coming back to the app does it in the background (refreshInBackground).
     public func refresh() {
+        let start = Date.now, before = games
         diskGeneration += 1
         pruneFormerBuildRoots()
         apply(LibraryDisk.read(roots: roots, repo: repoURL, buildRoots: scannedBuildRoots))
+        logRead(since: start, before: before)
     }
 
     var repoURL: URL {
@@ -566,6 +639,7 @@ public final class Library {
     public internal(set) var waitingForPower = false
     @ObservationIgnored var isOnBattery: () -> Bool = PowerSource.isOnBattery
     @ObservationIgnored var powerTimer: Timer?
+    @ObservationIgnored var powerWait: ActivityLog.Entry.ID?
     @ObservationIgnored var buildActivity: (any NSObjectProtocol)?
     /// A game's choices store, by its domain (org.nxnative.<title ID>); tests give their own.
     @ObservationIgnored var choicesStore: (String) -> UserDefaults? = {
@@ -608,6 +682,7 @@ public final class Library {
         if fetch { lastFetch = .now }
         newsBuilds = builds
         newsOwnRepos = own
+        let fetching = fetch ? activity.begin(.background, "Check nxnative for New Code") : nil
         newsTask = Task {
             let news = await Task.detached {
                 if fetch {
@@ -617,6 +692,13 @@ public final class Library {
             }.value
             profileNews = news
             newsTask = nil
+            if let fetching {
+                let changed = news.values.filter { !$0.isEmpty }.count
+                activity.end(
+                    fetching,
+                    detail: changed == 0
+                        ? "nothing new for the games here" : "changes for \(Self.count(changed, "game"))")
+            }
         }
     }
 
@@ -688,6 +770,8 @@ public final class Library {
         }
         guard !wanted.isEmpty else { return }
         bannersTried.formUnion(wanted)
+        let fetching = activity.begin(
+            .background, "Download Artwork and Details", detail: "for \(Self.count(wanted.count, "game"))")
         bannerFetch = Task { [weak self, artwork] in
             await artwork.fetch(wanted) { id, found in
                 await MainActor.run {
@@ -700,7 +784,10 @@ public final class Library {
                     if let info = found.info { self.titleInfo[id] = info }
                 }
             }
-            self?.bannerFetch = nil
+            guard let self else { return }
+            bannerFetch = nil
+            let found = wanted.count { self.banners[$0] != nil || self.eshopIcons[$0] != nil || self.titleInfo[$0] != nil }
+            activity.end(fetching, detail: found == wanted.count ? "" : found == 0 ? "none found" : "found for \(found)")
         }
     }
 
@@ -709,8 +796,15 @@ public final class Library {
         guard let id = game.titleID?.uppercased(), screenshots[id] == nil,
             screenshotFetches.insert(id).inserted
         else { return }
+        // the ones on disk are only read
+        let onDisk = FileManager.default.fileExists(atPath: artwork.directory.appending(path: "screenshots/\(id)").path)
+        let start = Date.now
         Task { [weak self, artwork] in
             let files = await artwork.screenshots(for: id)
+            if !onDisk, !files.isEmpty {
+                self?.activity.record(
+                    .background, "Download Screenshots", subject: game.name, detail: "\(files.count)", since: start)
+            }
             // none yet (the details not fetched): asked again next time
             if !files.isEmpty { self?.screenshots[id] = files }
             self?.screenshotFetches.remove(id)
@@ -777,6 +871,7 @@ public final class Library {
         } catch {
             problem = "Could not change Keep This Build: \(error.localizedDescription)"
         }
+        activity.record(.you, kept ? "Keep Build" : "Stop Keeping Build", subject: game.name)
         refresh()
     }
 
@@ -787,7 +882,9 @@ public final class Library {
         if let team, let titleID = game.titleID {
             bundleID = Self.bundleID(titleID: titleID, team: team)
         }
-        transfer = SaveTransfer(game: game, preferredBundleID: bundleID)
+        let transfer = SaveTransfer(game: game, preferredBundleID: bundleID)
+        transfer.activity = activity
+        self.transfer = transfer
     }
 
     // MARK: - Search
@@ -929,7 +1026,9 @@ public final class Library {
     }
 
     public func extractAll() {
-        for game in extractableGames { run(.extract, game, select: false) }
+        let games = extractableGames
+        activity.record(.you, "Extract All", detail: Self.count(games.count, "game"))
+        for game in games { run(.extract, game, select: false) }
     }
 
     public func primaryAction(for game: Game) {
@@ -940,14 +1039,23 @@ public final class Library {
     /// the player's answer when the cloud's save and this Mac's both changed (Library+CloudSave.swift).
     func run(
         _ kind: Job.Kind, _ game: Game, select: Bool = true, appSave: URL? = nil,
-        cloudChoice: CloudSave.Choice = .none, intoGameFolder: Bool = false
+        cloudChoice: CloudSave.Choice = .none, intoGameFolder: Bool = false,
+        askedBy: String? = nil
     ) {
         guard !isBusy(game) else { return }
         if game.isKept, kind.rewritesTheMacBuild {
             problem = Self.keptBuildProblem
+            activity.record(
+                askedBy == nil ? .you : .remote, kind.actionTitle, subject: game.name, detail: "the build is kept",
+                state: .failed)
             return
         }
-        guard var command = command(kind, game) else { return }
+        guard var command = command(kind, game) else {
+            activity.record(
+                askedBy == nil ? .you : .remote, kind.actionTitle, subject: game.name, detail: problem ?? "",
+                state: .failed)
+            return
+        }
         // a build another Mac asked for goes where that Mac finds it: the game folder both have (Library+MacHost)
         if intoGameFolder { command.environment["NXPLAY_BUILD_ROOT"] = nil }
         // spelled out either way, so the shell's environment can't decide
@@ -964,6 +1072,7 @@ public final class Library {
         if let note = Library.ownRepoNote(in: game.folder) { job.note(note) }
         job.onFinish = { [weak self] job in self?.finished(job) }
         job.onAsk = { [weak self] _ in self?.presentNextAsk() }
+        track(job, askedBy: askedBy)
         jobs[game.id] = job
         if select { selection = game.id }
         if kind == .play {
@@ -980,7 +1089,7 @@ public final class Library {
             } else {
                 job.start()
             }
-            if let repo = saveBackupRepository { saveBackup.watch(job, into: repo, save: appSave) }
+            if let repo = saveBackupRepository { saveBackup.watch(job, into: repo, save: appSave, activity: activity) }
         } else {
             queue.append(job)
             startNextExtraction()
@@ -1003,13 +1112,20 @@ public final class Library {
             if job.status == .succeeded, let id = job.game.titleID {
                 remember([id], on: device.id)
                 // the copy the device service kept of this install replaces the ones of older builds
-                Task.detached(priority: .utility) { DeviceInstallCopies.removeOlder(of: id) }
+                let start = Date.now, name = job.game.name
+                Task {
+                    let freed = await Task.detached(priority: .utility) { DeviceInstallCopies.removeOlder(of: id) }.value
+                    guard freed > 0 else { return }
+                    activity.record(
+                        .background, "Remove Older Install Copies", subject: name, detail: Self.size(freed), since: start)
+                }
             }
             refreshDevices()
         }
         noteVersionWarning(of: job)
         // a failure's reason is in its output: show it
         explainFailure(job)
+        logEnd(of: job)
         if case .failed = job.status {
             showsLog = true
             selection = job.game.id
@@ -1067,8 +1183,9 @@ public final class Library {
     }
 
     /// Installs the staged update now: NX Play quits once no game, build or file work runs, and opens again.
-    public func restartToUpdate() {
-        guard case .ready = updater.state else { return }
+    public func restartToUpdate(byItself: Bool = false) {
+        guard case .ready(let version, _) = updater.state else { return }
+        activity.record(byItself ? .background : .you, "Restart to Update", detail: version)
         updater.relaunchAfterUpdate()
         requestQuitWhenIdle(true)
     }

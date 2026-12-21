@@ -28,6 +28,7 @@ public final class SaveTransfer: Identifiable {
     public internal(set) var phase: Phase = .idle
 
     @ObservationIgnored private let preferredBundleID: String?
+    @ObservationIgnored var activity: ActivityLog?
 
     public init(game: Game, preferredBundleID: String?) {
         self.game = game
@@ -95,6 +96,9 @@ public final class SaveTransfer: Identifiable {
     public func copy() async {
         guard canCopy, let device, let app, let macSave else { return }
         phase = .copying
+        let id = activity?.begin(
+            .you, "Copy Save", subject: game.name,
+            detail: direction == .toMac ? "\(device.name) to this Mac" : "this Mac to \(device.name)")
         let fm = FileManager.default
         let run = macSave.deletingLastPathComponent()
         let backups = run.appending(path: "save-backups", directoryHint: .isDirectory)
@@ -145,10 +149,12 @@ public final class SaveTransfer: Identifiable {
                 phase = .done("Copied this Mac's save to \(device.name).\(note)")
             }
             let result = phase
+            if let id { activity?.end(id) }
             macFiles = SaveFile.list(macSave)
             await loadDeviceFiles()
             if phase == .idle { phase = result }
         } catch {
+            if let id { activity?.end(id, .failed, detail: error.localizedDescription) }
             phase = .failed(error.localizedDescription)
         }
     }

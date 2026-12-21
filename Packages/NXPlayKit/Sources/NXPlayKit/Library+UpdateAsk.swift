@@ -29,6 +29,14 @@ extension Library {
     public func answerUpdate(_ answer: UpdateAnswer) {
         guard let prompt = updatePrompt else { return }
         updatePrompt = nil
+        if let id = prompt.job.activityID {
+            let said = switch answer {
+            case .update: "chose to update first"
+            case .current: "chose the current build"
+            case .cancel: "didn't update or play"
+            }
+            activity.note(said, on: id)
+        }
         prompt.job.answer(answer)
         presentNextAsk()
     }

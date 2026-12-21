@@ -45,6 +45,13 @@ extension Library {
     public func answerSaveQuestion(_ choice: SaveChoice?) {
         guard let question = saveQuestion else { return }
         saveQuestion = nil
+        let said = switch choice {
+        case .nxplay?: "NX Play's"
+        case .app?: "the Mac app's"
+        case .newer?: "the newer one"
+        case nil: "neither: didn't play"
+        }
+        activity.record(.you, "Choose Save", subject: question.game.name, detail: said)
         guard let choice else { return }
         if question.remember, let id = question.game.titleID?.uppercased() {
             saveChoices[id] = choice

@@ -21,12 +21,14 @@ extension Library {
                 ? "\(shown) is already a games folder."
                 : "\((folder.path as NSString).abbreviatingWithTildeInPath) overlaps \(shown), a games folder already: one folder can't be inside another, or their games would show twice."
         }
+        activity.record(.you, "Add Games Folder", detail: folder.path)
         roots.append(folder)
         return nil
     }
 
     /// The folder's games leave the library; nothing on disk changes.
     public func removeRoot(_ url: URL) {
+        activity.record(.you, "Remove Games Folder", detail: url.path)
         roots.removeAll { $0 == url }
         if let selection, !games.contains(where: { $0.id == selection }) { self.selection = nil }
     }
@@ -48,9 +50,11 @@ extension Library {
     func observeVolumes() {
         let center = NSWorkspace.shared.notificationCenter
         volumeObservers = [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification].map {
-            center.addObserver(forName: $0, object: nil, queue: .main) { [weak self] _ in
+            center.addObserver(forName: $0, object: nil, queue: .main) { [weak self] notification in
+                nonisolated(unsafe) let notification = notification  // on the main queue already
                 MainActor.assumeIsolated {
                     guard let self, !self.roots.isEmpty else { return }
+                    self.logVolume(notification)
                     self.volumeChanges += 1
                     self.refresh()
                 }

@@ -63,6 +63,9 @@ public final class Job: Identifiable {
 
     @ObservationIgnored let command: NXPlayCommand
     @ObservationIgnored var onFinish: ((Job) -> Void)?
+    @ObservationIgnored var onStart: (() -> Void)?
+    /// Its entry in NX Play's own log (Library+Activity.swift).
+    @ObservationIgnored var activityID: ActivityLog.Entry.ID?
     @ObservationIgnored private(set) var process: Process?
     @ObservationIgnored private var exitCode: Int32?
     @ObservationIgnored private var outputClosed = false
@@ -135,6 +138,7 @@ public final class Job: Identifiable {
         guard status == .queued else { return }
         status = .running
         startedAt = .now
+        onStart?()
         log.append([.own("$ " + command.displayLine)])
 
         let process = Process()

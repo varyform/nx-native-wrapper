@@ -14,30 +14,42 @@ final class SaveBackup {
     /// Follows a play until it ends. Polling rather than file events: the save folder may not exist yet (a first play
     /// builds the game, then the game makes it), and a write in progress has to settle before it is copied anyway.
     /// `save`: the folder the play uses instead of the build's (the Mac app's own save, Library+AppSave.swift).
-    func watch(_ job: Job, into repo: URL, save: URL? = nil, interval: Duration = SaveBackup.interval) {
+    func watch(_ job: Job, into repo: URL, save: URL? = nil, activity: ActivityLog? = nil,
+        interval: Duration = SaveBackup.interval
+    ) {
         let game = job.game
         let saveFolder: @Sendable () -> URL? = { save ?? Self.saveFolder(of: game) }
         guard watches[game.id] == nil, let folder = Self.folderName(for: game) else { return }
-        watches[game.id] = Task { [weak self, repository] in
+        /// Copies, commits and pushes; nothing is said when nothing changed.
+        let backUp: @MainActor (URL) async -> Void = { [repository] save in
+            let start = Date.now
+            guard let note = await repository.backUp(save, into: repo, folder: folder, game: game.name) else { return }
+            job.note(note)
+            activity?.record(
+                .background, "Back Up Save", subject: game.name,
+                // the folder is named after the game, which the entry says already
+                detail: note.replacing("save backup: ", with: "").replacing(" in \(folder),", with: ","),
+                state: Self.state(of: note), since: start)
+        }
+        watches[game.id] = Task { [weak self] in
             var settle = SaveSettle()
             while job.status.isActive {
                 try? await Task.sleep(for: interval)
                 let save = saveFolder()
                 let print = await Task.detached { save.map(SaveSettle.fingerprint) }.value
                 guard settle.changed(print), let save else { continue }
-                let note = await repository.backUp(
-                    save, into: repo, folder: folder, game: game.name)
-                if let note { job.note(note) }
+                await backUp(save)
             }
             // the game has quit: its last writes are complete
-            if let save = saveFolder(),
-                let note = await repository.backUp(
-                    save, into: repo, folder: folder, game: game.name)
-            {
-                job.note(note)
-            }
+            if let save = saveFolder() { await backUp(save) }
             self?.watches[game.id] = nil
         }
+    }
+
+    /// A commit that stayed on this Mac is a backup still, but not the one asked for.
+    nonisolated static func state(of note: String) -> ActivityLog.State {
+        guard note.hasPrefix("save backup: committed") else { return .failed }
+        return note.hasSuffix(", pushed") ? .done : .warning
     }
 
     /// The game's folder in the repository: its name lower-cased, words joined by dashes, then its title ID, as

@@ -62,6 +62,7 @@ extension Library {
     /// Reads the games from the disk away from the main thread, then shows what changed. A read started later, here
     /// or by refresh(), wins over this one.
     public func refreshInBackground() {
+        let start = Date.now
         diskGeneration += 1
         let mine = diskGeneration
         let roots = roots
@@ -73,7 +74,9 @@ extension Library {
                 LibraryDisk.read(roots: roots, repo: repo, buildRoots: buildRoots)
             }.value
             guard mine == diskGeneration else { return }
+            let before = games
             apply(disk)
+            logRead(since: start, before: before)
         }
     }
 }

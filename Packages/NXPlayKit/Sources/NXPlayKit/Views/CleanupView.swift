@@ -49,7 +49,10 @@ public struct CleanupView: View {
         // no fixed height: the window can't get smaller than what's in it (the list keeps a few rows), which the
         // drives' bars made taller than a fixed minimum allowed for
         .frame(minWidth: 860)
-        .task { await rescan() }
+        .task {
+            cleanup.activity = library.activity
+            await rescan()
+        }
         #if DEBUG
             // the README screenshot waits for the bars' colours: the drive measured, then each file's volume looked up
             .onChange(
@@ -243,5 +246,8 @@ public struct ToolsMenu: View {
         // as Xcode's Clean Build Folder; ⌥ and ⌃ stay out of it
         Button("Free Up Space…") { openWindow(id: CleanupView.windowID) }
             .keyboardShortcut("k", modifiers: [.command, .shift])
+        Divider()
+        Button("Activity Log") { openWindow(id: ActivityView.windowID) }
+            .keyboardShortcut("l", modifiers: [.command, .option])
     }
 }

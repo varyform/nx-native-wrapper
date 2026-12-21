@@ -15,6 +15,7 @@ extension Library {
                 return .failure("\(job.game.name) is playing there: only a build can be stopped from another Mac.")
             }
             job.note("nxplay: stopped from \(client.name)")
+            activity.record(.remote, "Stop Build", subject: job.game.name, detail: "asked by \(client.name)")
             job.cancel()
             return .ok
         case .icon(let id):
@@ -36,7 +37,7 @@ extension Library {
         } else {
             guard game.canExtract else { return .failure("\(game.name) can\u{2019}t be built: it is already.") }
         }
-        run(rebuild ? .rebuild : .extract, game, select: false, intoGameFolder: true)
+        run(rebuild ? .rebuild : .extract, game, select: false, intoGameFolder: true, askedBy: client.name)
         guard let job = jobs[game.id], job.status.isActive else {
             return .failure(problem ?? "The build didn\u{2019}t start.")
         }

@@ -76,6 +76,12 @@ struct NXPlayApp: App {
         .defaultSize(width: 1080, height: 780)
         .windowResizability(.contentMinSize)
 
+        Window("Activity Log", id: ActivityView.windowID) {
+            ActivityView()
+                .library(library)
+        }
+        .defaultSize(width: 960, height: 620)
+
         Window("Setup", id: SetupView.windowID) {
             SetupView()
                 .library(library)

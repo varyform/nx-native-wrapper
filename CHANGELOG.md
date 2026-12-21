@@ -4,6 +4,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **Tools › Activity Log** (⌥⌘L) lists what you did in NX Play and what it did by itself, with when, how long it took and how it ended: plays, builds and the time they waited in the queue, installs, deletions, save copies and changed settings; and update checks, save backups, artwork downloads, new nxnative code, drives, devices and paired Macs that came and went, and the Mac's sleep. You can search it, show only one side, and copy lines from it. It stays on your Mac, as text in `~/Library/Logs/NX Play/Activity.log`.
+
 ## 2.25.1 — 2026-12-21
 
 ### Added
