@@ -114,7 +114,7 @@ extension GameSizes.Kind {
         switch self {
         case .build: "The extracted and built game: the next play builds it again from the game files"
         case .shaderCache: "A rebuild compiles from it; the game plays without it"
-        case .obsolete: "Put aside by nxnative, read by nothing"
+        case .obsolete: "Put aside by nxnative or replaced by a newer update, read by nothing"
         case .xcodeBuild: "Kept to make the next Install on Device quick"
         case .installCopies: "Kept by Xcode\u{2019}s device service on this Mac"
         case .macApp: "Only what it doesn\u{2019}t share with the build (APFS clones)"

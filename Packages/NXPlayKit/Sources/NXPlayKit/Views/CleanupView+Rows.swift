@@ -93,6 +93,7 @@ struct FileRow: View {
         case .build: "Build (\(file.url.lastPathComponent))"
         case .shaderCache: "Shader compile cache (\(file.url.lastPathComponent))"
         case .obsolete: "No longer used (obsolete)"
+        case .oldVersion: "Older extracted version (\(file.url.lastPathComponent))"
         case .installCopies: "Device install copies (\(file.url.lastPathComponent))"
         case .metalState: "Metal's pipeline capture leftovers (com.apple.gpuarchiver)"
         default: file.url.lastPathComponent
@@ -111,6 +112,7 @@ struct FileRow: View {
             "\(file.url.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().lastPathComponent)/shader/cache: the game plays without it"
         case .obsolete:
             "\(file.url.deletingLastPathComponent().lastPathComponent)/obsolete: put aside by nxnative, read by nothing"
+        case .oldVersion: "\(build)/extract: the game runs from a newer update"
         case .xcodeBuild:
             "\(file.url.deletingLastPathComponent().lastPathComponent)/xcode-derived-data: a full copy of the game"
         case .macApp: "Made of APFS clones of the build: the size is what only the app takes"
@@ -148,7 +150,7 @@ extension CleanupKind {
         case .shaderCaches:
             "The compiled shaders a rebuild starts from. Games play without them; the next rebuild compiles every shader again."
         case .obsolete:
-            "Old shader libraries, compile caches and pipeline files nxnative put aside after a rebuild or a play. Nothing reads them again; a successful build removes the earlier ones, but keeps its own until the next."
+            "Old shader libraries, compile caches and pipeline files nxnative put aside after a rebuild or a play, and the extracted game of updates you've since replaced. Nothing reads them again. A successful build removes earlier put-aside files, never the old updates."
         case .ipas: "Build IPA makes them again."
         case .xcodeBuilds: "Install on Device makes them again; the next install takes longer."
         case .installCopies:

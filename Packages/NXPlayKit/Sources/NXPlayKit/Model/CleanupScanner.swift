@@ -31,6 +31,7 @@ public enum CleanupScanner {
                     buildContents(file.url).filter { $0.lastPathComponent != obsoleteName }
                         .reduce(0) { $0 + size(of: $1) }
                         - shaderCaches(of: file.url).reduce(0) { $0 + shaderCacheSize($1) }
+                        - oldVersions(of: file.url).reduce(0) { $0 + size(of: $1) }
                 // a Mac app is APFS clones of its build's files: what deleting it frees is what isn't shared
                 case .macApp: size(of: file.url, ownOnly: true) + size(of: appKey(file.url))
                 case .metalState: MetalLeftovers.size(in: file.url)
@@ -90,6 +91,7 @@ public enum CleanupScanner {
         {
             files.append(big(obsolete, .obsolete))
         }
+        files += (game.buildFolder.map(oldVersions(of:)) ?? []).map { big($0, .oldVersion) }
         files += list(game.folder, ["ipa"], .ipa)
         // the ones beside its builds in the build folder (BuildRoot)
         for ipa in game.awayFiles where ipa.pathExtension.lowercased() == "ipa" {
@@ -272,7 +274,7 @@ final class SizeCache: @unchecked Sendable {
 
     static var defaultFile: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appending(path: "com.varyform.nxplay/sizes-2.json")  // 2: a build's size leaves its shader cache out
+            .appending(path: "com.varyform.nxplay/sizes-3.json")  // 3: a build's size leaves its old versions out
     }
 
     func size(of url: URL, stamp: Double) -> Int64? {

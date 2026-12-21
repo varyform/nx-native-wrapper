@@ -14,7 +14,8 @@ public enum CleanupKind: String, CaseIterable, Identifiable, Sendable {
     /// `<id>_build/obsolete`: what nxnative's builds and runs no longer use (old shader libraries, the compile caches of
     /// other chain versions, pipeline archive files no pipeline was taken from), moved there rather than deleted. A
     /// successful build empties what earlier ones put there but keeps its own until the next; deleting it costs
-    /// nothing (nxnative's docs/development.md).
+    /// nothing (nxnative's docs/development.md). And the extracted game of updates a newer one replaced
+    /// (`<id>_build/extract/v<N>`, CleanupScanner.oldVersions).
     case obsolete
     case ipas
     /// `<id>_build/xcode-derived-data`: Install on Device's build, a full copy of the game.
@@ -42,6 +43,8 @@ public struct CleanupFile: Identifiable, Hashable, Sendable {
         case build
         case shaderCache
         case obsolete
+        /// `<id>_build/extract/v<N>` of an update a newer one replaced.
+        case oldVersion
         case ipa
         case xcodeBuild
         /// `AppInstallationBinaryDeltas/org.nxnative.<team>.<title ID>`.
@@ -52,7 +55,7 @@ public struct CleanupFile: Identifiable, Hashable, Sendable {
         case leftover
 
         /// In the build folder and listed on their own: removing the build removes them too.
-        var goesWithBuild: Bool { self == .shaderCache || self == .obsolete }
+        var goesWithBuild: Bool { self == .shaderCache || self == .obsolete || self == .oldVersion }
     }
 
     public let url: URL
@@ -71,7 +74,7 @@ public struct CleanupFile: Identifiable, Hashable, Sendable {
         case .original, .converted: .gameFiles
         case .build: .builds
         case .shaderCache: .shaderCaches
-        case .obsolete: .obsolete
+        case .obsolete, .oldVersion: .obsolete
         case .ipa: .ipas
         case .xcodeBuild: .xcodeBuilds
         case .installCopies: .installCopies

@@ -43,8 +43,9 @@ public struct GameSizes: Equatable, Sendable {
         func add(_ kind: Kind, _ size: Int64, _ url: URL?) {
             guard size > 0 else { return }
             let old = sizes[kind]
-            // several of a kind (game files, shader caches): their folder
-            sizes[kind] = ((old?.0 ?? 0) + size, old == nil ? url : url?.deletingLastPathComponent())
+            // several of a kind (game files, shader caches): their folder; obsolete/ and old versions share the build's
+            let shared = kind == .obsolete ? game.buildFolder : url?.deletingLastPathComponent()
+            sizes[kind] = ((old?.0 ?? 0) + size, old == nil ? url : shared)
         }
         for file in files {
             let kind: Kind? =
@@ -52,7 +53,7 @@ public struct GameSizes: Equatable, Sendable {
                 case .original, .converted: .gameFiles
                 case .build: .build
                 case .shaderCache: .shaderCache
-                case .obsolete: .obsolete
+                case .obsolete, .oldVersion: .obsolete
                 case .ipa: .ipa
                 case .xcodeBuild: .xcodeBuild
                 case .installCopies: .installCopies
