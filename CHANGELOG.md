@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.25.0 — 2026-12-21
+
 ### Added
 
 - **A game keeps its name and icon when you delete its build** in Free Up Space, along with its version and languages, until you build it again. Before, a game without a build went back to its folder's name. Builds deleted with an earlier NX Play get theirs back at their next build.
