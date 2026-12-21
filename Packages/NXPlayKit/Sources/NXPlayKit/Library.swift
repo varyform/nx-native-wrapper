@@ -39,7 +39,6 @@ public final class Library {
         static let lookUpIssues = "lookUpNXNativeIssues"
         static let contributesPrewarmLists = "contributePrewarmLists"
         static let translatesMissingShaders = "translateMissingShaders"
-        static let keepUnpackedOnly = "keepUnpackedOnly"
         static let installUpdatesWhenIdle = "installUpdatesWhenIdle"
         static let cloudSaves = "cloudSaves"
         static let consoleMode = "consoleMode"
@@ -161,14 +160,6 @@ public final class Library {
     /// The games whose next play is Play Current Build whatever Settings say: after a rebuild that failed, the build
     /// nxplay put back.
     @ObservationIgnored var currentBuildOnce: Set<Game.ID> = []
-    /// After a build, an NSZ or XCZ gives way to the NSP or XCI nxnative unpacked it to (Library+Compressed.swift).
-    /// Off by default: it moves the player's own files. Turning it on offers the games built already.
-    public var keepUnpackedOnly: Bool {
-        didSet {
-            defaults.set(keepUnpackedOnly, forKey: Keys.keepUnpackedOnly)
-            if keepUnpackedOnly && !oldValue { offerUnpackedSweep() }
-        }
-    }
     /// Settings › Updates: a downloaded update installs by itself once nothing runs and nobody is using NX Play
     /// (Library+AutoUpdate.swift). Off by default: NX Play quits and opens again without being asked.
     public var installUpdatesWhenIdle: Bool {
@@ -178,8 +169,6 @@ public final class Library {
         }
     }
     @ObservationIgnored var idleUpdateTimer: Timer?
-    /// The games built already that Keep Only the Unpacked Copy can tidy, asked about once it's turned on.
-    public var unpackedSweep: UnpackedSweep?
     /// Preferred game language (a DM_LANG code), the global one; empty keeps each game's build language.
     public var language: String { globalChoices["DM_LANG"] ?? "" }
     /// The Apple team that signs device installs; empty picks the first paid one Xcode knows.
@@ -339,9 +328,6 @@ public final class Library {
     public let macLink: MacLink
     /// This Mac's games another Mac builds now, from a games folder both have (Library+MacClient.swift).
     public internal(set) var sharedJobs: [Game.ID: Job] = [:]
-    /// Games whose unpacked copy is being copied into their folder from a build folder on another drive
-    /// (Library+Compressed): busy until it's there.
-    var unpacking: Set<Game.ID> = []
     /// The games folders' ids (SharedFolders), read once.
     @ObservationIgnored var sharedFolderIDs: [URL: String] = [:]
 
@@ -428,7 +414,6 @@ public final class Library {
         lookUpIssues = defaults.object(forKey: Keys.lookUpIssues) as? Bool ?? true
         contributesPrewarmLists = defaults.object(forKey: Keys.contributesPrewarmLists) as? Bool ?? true
         translatesMissingShaders = defaults.bool(forKey: Keys.translatesMissingShaders)
-        keepUnpackedOnly = defaults.bool(forKey: Keys.keepUnpackedOnly)
         installUpdatesWhenIdle = defaults.bool(forKey: Keys.installUpdatesWhenIdle)
         remoteEnabled = defaults.bool(forKey: Keys.remoteEnabled)
         remotePort = Self.remotePort(defaults.integer(forKey: Keys.remotePort))
@@ -766,7 +751,7 @@ public final class Library {
     }
 
     public func isBusy(_ game: Game) -> Bool {
-        jobs[game.id]?.status.isActive == true || isBuildingElsewhere(game) || unpacking.contains(game.id)
+        jobs[game.id]?.status.isActive == true || isBuildingElsewhere(game)
     }
 
     // MARK: - Jobs
@@ -1008,7 +993,6 @@ public final class Library {
             presentNextAsk()
         }
         refresh()
-        if job.status == .succeeded, keepUnpackedOnly { keepUnpacked(of: job.game.id) }
         // what was made, in Finder
         let made = games.first { $0.id == job.game.id }
         var files: [URL] = []

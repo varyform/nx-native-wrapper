@@ -8,6 +8,10 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 - **Free Up Space lists the extracted game of older updates** under **No longer used**. When you add a newer update, nxnative extracts the whole game again beside the old copy and leaves the old one there, 28 GB for Tomb Raider. The game runs only from the newest.
 
+### Removed
+
+- **Keep only the unpacked copy of NSZ and XCZ games** (Settings › General): since 2026-12-18 nxnative deletes the unpacked copy once it has extracted the game, so a compressed game no longer takes its space twice and the setting had nothing left to do. Your NSZ and XCZ files stay where they are.
+
 ## 2.23.1 — 2026-12-19
 
 ### Fixed

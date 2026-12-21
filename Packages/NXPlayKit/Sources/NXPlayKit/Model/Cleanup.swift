@@ -3,7 +3,8 @@ import Observation
 
 /// What Tools › Free Up Space can delete.
 public enum CleanupKind: String, CaseIterable, Identifiable, Sendable {
-    /// A game's NSP / NSZ / XCI / XCZ / NUP files, and the NSPs a build converted from NSZ (`<id>_build/nsp`).
+    /// A game's NSP / NSZ / XCI / XCZ / NUP files, and the NSPs a build before nxnative's 2026-12-18
+    /// converted from NSZ (`<id>_build/nsp`).
     case gameFiles
     /// `<id>_build` without its saves, its converted NSPs or its Xcode build: the extracted and built game, which
     /// Play builds again from the game files.
@@ -37,7 +38,7 @@ public enum CleanupKind: String, CaseIterable, Identifiable, Sendable {
 public struct CleanupFile: Identifiable, Hashable, Sendable {
     public enum Role: Hashable, Sendable {
         case original
-        /// An NSP the build decompressed from an NSZ and keeps for the next build.
+        /// An NSP the build decompressed from an NSZ and kept (before nxnative's 2026-12-18; its next build removes it).
         case converted
         /// A game's build folder, what `buildContents` lists of it.
         case build
