@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.24.0 — 2026-12-21
+
 ### Added
 
 - **Free Up Space lists the extracted game of older updates** under **No longer used**. When you add a newer update, nxnative extracts the whole game again beside the old copy and leaves the old one there, 28 GB for Tomb Raider. The game runs only from the newest.
