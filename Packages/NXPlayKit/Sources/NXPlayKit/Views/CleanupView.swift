@@ -13,25 +13,42 @@ public struct CleanupView: View {
     /// file's volume is looked up.
     @State private var volumesFiles: [CleanupFile]?
 
+    @FocusState private var searchFocused: Bool
+    /// More would leave no room for a drive's name and figures in the smallest window.
+    private static let drivesInARow = 3
+
     public init() {}
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Free Up Space").font(.title2.bold())
             // the games folders' drives at once, their kinds filled in as the scan measures them
-            ForEach(volumes) { StorageBar(volume: $0, measuring: cleanup.phase == .scanning || cleanup.isMeasuring) }
+            LazyVGrid(
+                columns: Array(
+                    repeating: GridItem(.flexible(), spacing: 14), count: min(max(volumes.count, 1), Self.drivesInARow)),
+                spacing: 14
+            ) {
+                ForEach(volumes) { StorageBar(volume: $0, measuring: cleanup.phase == .scanning || cleanup.isMeasuring) }
+            }
             if cleanup.groups.isEmpty && cleanup.extras.isEmpty {
                 empty
             } else {
-                kinds
-                list
+                HStack(alignment: .top, spacing: 16) {
+                    CleanupKinds(cleanup: cleanup) { Task { await rescan() } }
+                        .frame(width: 320)
+                    list
+                }
                 footer
             }
         }
         .padding(20)
+        .searchable(text: $cleanup.search, placement: .toolbar, prompt: "Search Games")
+        .searchFocused($searchFocused)
+        // Find Games… (⌘F) is this search while the window is in front
+        .focusedSceneValue(cleanup)
+        .onChange(of: cleanup.searchRequests) { searchFocused = true }
         // no fixed height: the window can't get smaller than what's in it (the list keeps a few rows), which the
         // drives' bars made taller than a fixed minimum allowed for
-        .frame(minWidth: 680)
+        .frame(minWidth: 860)
         .task { await rescan() }
         #if DEBUG
             // the README screenshot waits for the bars' colours: the drive measured, then each file's volume looked up
@@ -79,59 +96,11 @@ public struct CleanupView: View {
         }
     }
 
-    /// One row per kind: select it everywhere, its total, and what deleting it costs.
-    private var kinds: some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
-            ForEach(CleanupKind.allCases) { kind in
-                let files = cleanup.files(kind)
-                GridRow {
-                    Checkbox(state: cleanup.isSelected(kind)) { cleanup.toggle(kind) }
-                        .disabled(
-                            files.allSatisfy {
-                                !cleanup.isAvailable($0) && !cleanup.selection.contains($0.url)
-                            })
-                    Text(kind.title).fontWeight(.medium)
-                    let waiting = kind == .metalState ? cleanup.metalWaiting : nil
-                    Text(
-                        bytes(files.isEmpty ? waiting?.size ?? 0 : cleanup.size(kind))
-                            + (files.contains(where: \.measuring) ? "…" : "")
-                    )
-                    .monospacedDigit()
-                    .foregroundStyle(files.isEmpty ? .tertiary : .primary)
-                    .gridColumnAlignment(.trailing)
-                    if kind == .installCopies, cleanup.installCopiesHidden {
-                        fullDiskAccess
-                    } else {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(kind.note)
-                            if let waiting { Text(waiting.note(more: !files.isEmpty)) }
-                        }
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-    }
-
-    /// The device service's folder is open only to apps with Full Disk Access.
-    private var fullDiskAccess: some View {
-        HStack(spacing: 6) {
-            Text("NX Play needs Full Disk Access to see them.")
-            Button("Give Access…") {
-                FullDiskAccessGuide.shared.show { Task { await rescan() } }
-            }
-            .buttonStyle(.link)
-        }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-    }
-
     private var list: some View {
         List {
-            if !cleanup.extras.isEmpty {
+            if !cleanup.shownExtras.isEmpty {
                 Section {
-                    ForEach(cleanup.extras) { file in
+                    ForEach(cleanup.shownExtras) { file in
                         FileRow(file: file, isOn: cleanup.selection.contains(file.url), unavailable: file.blocked) {
                             cleanup.toggle(file)
                         }
@@ -140,7 +109,7 @@ public struct CleanupView: View {
                     Text("Not one game's").font(.headline).foregroundStyle(.primary).padding(.vertical, 4)
                 }
             }
-            ForEach(cleanup.groups) { group in
+            ForEach(cleanup.shownGroups) { group in
                 Section {
                     ForEach(group.files) { file in
                         FileRow(
@@ -163,7 +132,10 @@ public struct CleanupView: View {
             }
         }
         .listStyle(.inset(alternatesRowBackgrounds: false))
-        .frame(minHeight: 160)
+        .overlay {
+            if cleanup.isSearching && cleanup.shownGroups.isEmpty { ContentUnavailableView.search(text: cleanup.search) }
+        }
+        .frame(minHeight: 280)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
     }
@@ -172,9 +144,15 @@ public struct CleanupView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("Selected: \(bytes(cleanup.selectedSize))").fontWeight(.medium)
+                let hidden = cleanup.hiddenSelection.count
+                if hidden > 0 {
+                    Text("including \(hidden) item\(hidden == 1 ? "" : "s") the search doesn't show")
+                        .foregroundStyle(.orange)
+                }
                 Spacer()
+                let games = cleanup.shownGroups.count
                 Text(
-                    "\(bytes(cleanup.totalSize))\(cleanup.isMeasuring ? "… (measuring)" : "") in \(cleanup.groups.count) game\(cleanup.groups.count == 1 ? "" : "s")"
+                    "\(bytes(cleanup.totalSize))\(cleanup.isMeasuring ? "… (measuring)" : "") in \(games) game\(games == 1 ? "" : "s")"
                 )
                 .foregroundStyle(.secondary)
             }
@@ -227,7 +205,7 @@ public struct CleanupView: View {
         }
         if kinds.contains(.builds) {
             text +=
-                " A game without its build is built again from its game files the next time you play it, which takes as long as its first build. Its saves and cheats stay."
+                " A game without its build goes back to Not Extracted: Extract builds it again from its game files, which takes as long as its first build. Its saves and cheats stay, as do its name and icon here."
         }
         return text
     }

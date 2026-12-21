@@ -4,6 +4,19 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **A game keeps its name and icon when you delete its build** in Free Up Space, along with its version and languages, until you build it again. Before, a game without a build went back to its folder's name. Builds deleted with an earlier NX Play get theirs back at their next build.
+- **Search in Free Up Space** (⌘F), by name, title ID or folder name. A kind's checkbox then selects it only in the games shown. What you selected before stays selected, and the window says when some of it isn't shown.
+
+### Changed
+
+- **Free Up Space has a new layout**: the drives' bars are side by side, and the kinds are in a column beside the games, so the list of games gets the window's height. The bars' colours are shown next to the kinds, and a kind with nothing to delete isn't listed.
+
+### Fixed
+
+- **Free Up Space says what deleting game files and builds really means**: a game without its game files can still be rebuilt from what its build extracted, and needs them back only for a new update or DLC. A game without its build goes back to **Not Extracted**, where Extract, not Play, builds it again.
+
 ## 2.24.0 — 2026-12-21
 
 ### Added

@@ -316,7 +316,7 @@
             // Free Up Space opens at the size it was last left at; taller than the others, for its drives' bars and
             // a few games under them
             if scene == .freeUpSpace, let target {
-                target.setContentSize(NSSize(width: Self.windowSize.width, height: 960))
+                target.setContentSize(NSSize(width: Self.windowSize.width, height: 860))
                 target.center()
             }
             target?.makeKeyAndOrderFront(nil)

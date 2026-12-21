@@ -154,11 +154,13 @@ public struct RootView: View {
     /// Edit › Find Games… (⌘F): a toolbar search field doesn't take ⌘F by itself.
     public struct FindMenuItem: View {
         @Environment(Library.self) private var library
+        /// Free Up Space's, while its window is in front.
+        @FocusedValue(Cleanup.self) private var cleanup
 
         public init() {}
 
         public var body: some View {
-            Button("Find Games…") { library.findGames() }
+            Button("Find Games…") { cleanup.map { $0.findGames() } ?? library.findGames() }
                 .keyboardShortcut("f")
                 .disabled(library.roots.isEmpty || library.consoleMode)
         }

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// A volume's storage bar above Free Up Space's kinds, as System Settings › Storage draws one: each kind's share in its
+/// A volume's storage bar at the top of Free Up Space, as System Settings › Storage draws one: each kind's share in its
 /// colour, the rest of the used space in grey, then the free space; the part under the pointer names itself and its
-/// size in a bubble above it.
+/// size in a bubble above it. The kinds' rows below (CleanupKinds) show their colours, once for every drive.
 struct StorageBar: View {
     let volume: CleanupVolume
     /// The scan is still measuring: the kinds' parts are still growing.
@@ -63,7 +63,6 @@ struct StorageBar: View {
                     .foregroundStyle(.secondary)
             }
             bar
-            legend
         }
         .padding(12)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
@@ -124,22 +123,6 @@ struct StorageBar: View {
         .allowsHitTesting(false)
     }
 
-    /// On as many lines as it needs: one line as wide as all its items made the window wider.
-    private var legend: some View {
-        LegendLayout(spacing: 14, lineSpacing: 4) {
-            ForEach(segments.filter { $0.id != "free" && $0.size > 0 }) { segment in
-                HStack(spacing: 5) {
-                    Circle().fill(segment.color).frame(width: 8, height: 8)
-                    segment.title
-                }
-                .help(Text("\(segment.title): \(bytes(segment.size))"))
-            }
-        }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-    }
-
     private func bytes(_ size: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
     }
@@ -156,47 +139,6 @@ private struct Stripes: Shape {
             x += 8
         }
         return path
-    }
-}
-
-/// Items left to right, on the next line when the width runs out.
-private struct LegendLayout: Layout {
-    var spacing: CGFloat
-    var lineSpacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = rows(subviews, width: proposal.width ?? .infinity)
-        let width = rows.map { $0.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(0, $0.count - 1)) }.max() ?? 0
-        let height = rows.map { $0.map(\.height).max() ?? 0 }.reduce(0, +) + lineSpacing * CGFloat(max(0, rows.count - 1))
-        return CGSize(width: min(width, proposal.width ?? width), height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY, index = 0
-        for row in rows(subviews, width: bounds.width) {
-            var x = bounds.minX
-            let height = row.map(\.height).max() ?? 0
-            for size in row {
-                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-                index += 1
-            }
-            y += height + lineSpacing
-        }
-    }
-
-    private func rows(_ subviews: Subviews, width: CGFloat) -> [[CGSize]] {
-        var rows: [[CGSize]] = [[]], used: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            if !rows[rows.count - 1].isEmpty && used + spacing + size.width > width {
-                rows.append([])
-                used = 0
-            }
-            used += (rows[rows.count - 1].isEmpty ? 0 : spacing) + size.width
-            rows[rows.count - 1].append(size)
-        }
-        return rows
     }
 }
 

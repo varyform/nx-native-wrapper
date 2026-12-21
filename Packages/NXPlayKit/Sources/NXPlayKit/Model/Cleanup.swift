@@ -7,7 +7,7 @@ public enum CleanupKind: String, CaseIterable, Identifiable, Sendable {
     /// converted from NSZ (`<id>_build/nsp`).
     case gameFiles
     /// `<id>_build` without its saves, its converted NSPs or its Xcode build: the extracted and built game, which
-    /// Play builds again from the game files.
+    /// Extract builds again from the game files.
     case builds
     /// `<id>_build/shader/cache/cas-<chain>.db` (`cas.db` before nxnative's 2026-11-15): the shader build's compile
     /// cache, the Metal compiles of the current shader chain. Playing doesn't read it; a rebuild compiles from it.
@@ -110,6 +110,10 @@ public final class Cleanup {
     /// What belongs to no game: Metal's leftovers, and what no game has in the build folders.
     public private(set) var extras: [CleanupFile] = []
     public var selection: Set<URL> = []
+    /// Narrows the games shown, and with them what a kind lists, counts and selects: nothing out of sight is picked.
+    /// What was picked before stays picked (hiddenSelection).
+    public var search = ""
+    public internal(set) var searchRequests = 0
     public var confirmation = ""
     public private(set) var phase: Phase = .idle
     @ObservationIgnored private var scans = 0
@@ -231,9 +235,9 @@ public final class Cleanup {
         }
         return (selectedFiles + caches).reduce(0) { $0 + $1.size }
     }
-    public var totalSize: Int64 { files.reduce(0) { $0 + $1.size } }
+    public var totalSize: Int64 { shownFiles.reduce(0) { $0 + $1.size } }
 
-    public func files(_ kind: CleanupKind) -> [CleanupFile] { files.filter { $0.kind == kind } }
+    public func files(_ kind: CleanupKind) -> [CleanupFile] { shownFiles.filter { $0.kind == kind } }
     public func size(_ kind: CleanupKind) -> Int64 { files(kind).reduce(0) { $0 + $1.size } }
 
     /// "Yes, I'm sure", "yes im sure", "YES I’M SURE": letters and single spaces compared.
@@ -256,6 +260,8 @@ public final class Cleanup {
             files.reduce(into: [URL: String]()) { failures, file in
                 do {
                     if file.role == .build {
+                        // only a name and a picture: no reason to keep a build of many GB when they can't be saved
+                        try? GameDetails.remember(file.url)
                         for item in CleanupScanner.buildContents(file.url) {
                             try FileManager.default.removeItem(at: item)
                         }

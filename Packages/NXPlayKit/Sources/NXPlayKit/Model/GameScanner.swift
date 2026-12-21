@@ -143,10 +143,9 @@ public enum GameScanner {
         init(folder: URL) {
             let fm = FileManager.default
             let versions = GameScanner.extractVersions(in: folder)
+            // a deleted build's are the ones remembered from it
             func first(_ name: String) -> URL? {
-                versions.lazy.map { $0.appending(path: name) }.first {
-                    fm.fileExists(atPath: $0.path)
-                }
+                GameScanner.extracted(name, of: versions) ?? GameDetails.file(name, in: folder)
             }
             self.folder = folder
             extract = versions.first
@@ -157,8 +156,8 @@ public enum GameScanner {
                         fm.fileExists(atPath: version.appending(path: $0).path)
                     }
                 }
-            iconURL = first("icon.jpg")
-            nacpURL = first("control.nacp")
+            iconURL = first(GameDetails.icon)
+            nacpURL = first(GameDetails.control)
             // the same check nxplay makes before it reuses a launcher
             isReady =
                 fm.fileExists(atPath: folder.appending(path: GameScanner.launcherName).path)
@@ -178,8 +177,9 @@ public enum GameScanner {
     static let savedData: Set<String> = ["run", "cheats", "sdmc"]
 
     /// What removing the build keeps besides: `glslc_play`, the shaders the game compiled while playing, which only
-    /// playing again makes, for its next build (nxplay's play_shaders_of). A removed game takes them along.
-    static let playerData = savedData.union(["glslc_play"])
+    /// playing again makes, for its next build (nxplay's play_shaders_of); the game's name and icon (GameDetails); and
+    /// how long its rebuilds took (nxplay's times_name), for the next update's estimate. A removed game takes them along.
+    static let playerData = savedData.union(["glslc_play", GameDetails.folderName, "nxplay-times"])
 
     /// nxnative's app: `<game name>.app` with its Mac host inside, not any app that happens to be there.
     static func isMacApp(_ url: URL) -> Bool {
@@ -227,6 +227,13 @@ public enum GameScanner {
             }
             .sorted { $0.0 > $1.0 }
             .map(\.1)
+    }
+
+    /// A file nxnative extracted, from the newest version that has it.
+    static func extracted(_ name: String, in build: URL) -> URL? { extracted(name, of: extractVersions(in: build)) }
+
+    static func extracted(_ name: String, of versions: [URL]) -> URL? {
+        versions.lazy.map { $0.appending(path: name) }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     /// The RomFS image an IPA built without the game files needs on the device: nxplay names it in

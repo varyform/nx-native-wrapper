@@ -73,7 +73,7 @@ struct NXPlayApp: App {
             CleanupView()
                 .library(library)
         }
-        .defaultSize(width: 760, height: 860)
+        .defaultSize(width: 1080, height: 780)
         .windowResizability(.contentMinSize)
 
         Window("Setup", id: SetupView.windowID) {

@@ -145,12 +145,12 @@ extension CleanupKind {
     var note: LocalizedStringKey {
         switch self {
         case .gameFiles:
-            "NSP, NSZ, XCI, XCZ, NUP of games built for the Mac: they keep playing, but can't be rebuilt."
-        case .builds: "Play builds them again from the game files; saves and cheats stay."
+            "NSP, NSZ, XCI, XCZ, NUP of games built for the Mac. The games play on without them; a new update or DLC needs them back."
+        case .builds: "Extract builds them again from the game files; saves, cheats, names and icons stay."
         case .shaderCaches:
             "The compiled shaders a rebuild starts from. Games play without them; the next rebuild compiles every shader again."
         case .obsolete:
-            "Old shader libraries, compile caches and pipeline files nxnative put aside after a rebuild or a play, and the extracted game of updates you've since replaced. Nothing reads them again. A successful build removes earlier put-aside files, never the old updates."
+            "What nxnative put aside after a rebuild or a play, and the extracted game of updates you've since replaced. Nothing reads them again."
         case .ipas: "Build IPA makes them again."
         case .xcodeBuilds: "Install on Device makes them again; the next install takes longer."
         case .installCopies:
@@ -158,7 +158,7 @@ extension CleanupKind {
         case .macApps:
             "Make Mac App makes them again. Their own saves, in ~/Library/Application Support/nxnative, stay."
         case .metalState:
-            "Compiler state Metal keeps for each game run's pipeline capture and never removes. Nothing reads it again; only folders untouched for a day go."
+            "Metal's compiler state from earlier game runs. Nothing reads it again; it can go after a day."
         case .leftovers:
             "Surveys of games no longer there, and what a stopped move left. Nothing reads them again."
         }
