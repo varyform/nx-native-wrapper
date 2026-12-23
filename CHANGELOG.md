@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.27.1 — 2026-12-23
+
 ### Fixed
 
 - **Game Controls shows the keys as your keyboard labels them**, Z Q S D for the left stick on an AZERTY keyboard, and follows the Mac's layout when you switch it. It showed a QWERTY keyboard's letters on every Mac. The games already went by where the keys are, so nothing changes in play ([#46](https://github.com/varyform/nx-native-wrapper/issues/46)).
