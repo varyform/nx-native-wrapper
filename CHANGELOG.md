@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.27.0 — 2026-12-23
+
 ### Fixed
 
 - **Play finds the save of a Mac app that isn't in the game's folder**, such as one you moved to Applications or built with nxnative's own Mac app (NxNative). When that save is newer than NX Play's, or NX Play has none yet, Play asks which one to use. Before, the game started over without a word, though the app's save was still there.
