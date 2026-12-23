@@ -96,6 +96,67 @@ import Testing
         #expect(save.differs && save.appIsNewer)
     }
 
+    /// The app moved to Applications, or built into another folder.
+    private func withoutApp(_ game: Game) throws -> Game {
+        try FileManager.default.removeItem(at: try #require(game.macAppURL))
+        let game = try #require(GameScanner.game(at: game.folder))
+        #expect(game.macAppURL == nil)
+        return game
+    }
+
+    @Test func asksForTheNewerSaveOfAnAppOutOfSight() throws {
+        let old = Date.now.addingTimeInterval(-86400)
+        let game = try withoutApp(try game(nxplay: old, app: .now))
+        #expect(AppSave(game: game, home: home)?.needsChoice == true)
+    }
+
+    /// A deleted app's old save doesn't stop every play; an app in the folder asks as before.
+    @Test func doesntAskForTheOlderSaveOfAnAppOutOfSight() throws {
+        let old = Date.now.addingTimeInterval(-86400)
+        let game = try game(nxplay: .now, app: old)
+        #expect(AppSave(game: game, home: home)?.needsChoice == true)
+        #expect(AppSave(game: try withoutApp(game), home: home)?.needsChoice == false)
+    }
+
+    /// Files with no build beside them; `name`: the package's, without its extension.
+    private func unbuilt(_ name: String) throws -> Game {
+        let folder = base.appending(path: "games/Unbuilt", directoryHint: .isDirectory)
+        try write(folder.appending(path: "\(name).nsp"))
+        try write(support.appending(path: "save/a.bin"))
+        let game = try #require(GameScanner.game(at: folder))
+        #expect(game.titleID == nil)
+        return game
+    }
+
+    @Test func findsAnUnbuiltGamesSaveByItsFilesName() throws {
+        let save = try #require(AppSave(game: try unbuilt("Fake [\(Self.id)][v0]"), home: home))
+        #expect(save.titleID == Self.id && save.needsChoice)
+    }
+
+    @Test func findsAnUnbuiltGamesSaveByNxnativesLastBuild() throws {
+        let game = try unbuilt("Fake")
+        #expect(AppSave(game: game, home: home) == nil)
+        let record = support.appending(path: "last_build.json")
+        try write(record, try JSONEncoder().encode(["inputPath": game.folder.path]))
+        #expect(AppSave(game: game, home: home)?.titleID == Self.id)
+        try write(record, try JSONEncoder().encode(["inputPath": game.folder.appending(path: "Fake.nsp").path]))
+        #expect(AppSave(game: game, home: home)?.titleID == Self.id)
+        try write(record, try JSONEncoder().encode(["inputPath": "/elsewhere"]))
+        #expect(AppSave(game: game, home: home) == nil)
+    }
+
+    /// "Don't ask again" before the first build, when the game has no title ID of its own yet.
+    @Test func remembersTheChoiceForAnUnbuiltGame() throws {
+        let game = try unbuilt("Fake [\(Self.id)][v0]")
+        let library = library()
+        library.nxnativePath = base.appending(path: "none").path  // nothing to play with: only the answer counts
+        var question = SaveQuestion(game: game, appSave: try #require(AppSave(game: game, home: home)))
+        question.remember = true
+        library.saveQuestion = question
+        library.answerSaveQuestion(.app)
+        #expect(library.saveChoices[Self.id] == .app)
+    }
+
     private func library() -> Library {
         let suite = testDefaultsName()
         suites.append(suite)

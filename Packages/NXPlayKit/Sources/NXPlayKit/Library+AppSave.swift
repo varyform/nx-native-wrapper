@@ -21,9 +21,9 @@ extension Library {
         guard !isBusy(game) else { return }
         guard !checkingCloudSaves.contains(game.id) else { return }
         guard let appSave = AppSave(game: game) else { return playChecked(game, appSave: nil) }
-        if let choice = saveChoice(for: game) {
+        if let choice = saveChoices[appSave.titleID] {
             playChecked(game, appSave: appSave.usesApp(choice) ? appSave.folder : nil)
-        } else if appSave.differs {
+        } else if appSave.needsChoice {
             saveQuestion = SaveQuestion(game: game, appSave: appSave)
         } else {
             playChecked(game, appSave: nil)
@@ -53,9 +53,7 @@ extension Library {
         }
         activity.record(.you, "Choose Save", subject: question.game.name, detail: said)
         guard let choice else { return }
-        if question.remember, let id = question.game.titleID?.uppercased() {
-            saveChoices[id] = choice
-        }
+        if question.remember { saveChoices[question.appSave.titleID] = choice }
         playChecked(question.game, appSave: question.appSave.usesApp(choice) ? question.appSave.folder : nil)
     }
 
