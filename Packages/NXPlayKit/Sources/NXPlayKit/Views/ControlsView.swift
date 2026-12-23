@@ -1,29 +1,60 @@
+import Carbon.HIToolbox
 import SwiftUI
 
 /// The Mac host's game controls (nxnative dm/host/front_mac.m), in a window to keep beside the game.
 public struct ControlsView: View {
     public static let windowID = "controls"
 
+    enum Key: Hashable {
+        /// Named the same on every keyboard, or a shortcut, which goes by its letter.
+        case named(String)
+        /// A letter the game reads by its place: its virtual key code, and its label on a QWERTY keyboard.
+        case letter(Int, String)
+
+        @MainActor func label(in layout: TISInputSource?) -> String {
+            switch self {
+            case .named(let name): name
+            case .letter(let code, let qwerty): KeyboardLayout.label(code, in: layout) ?? qwerty
+            }
+        }
+    }
+
     struct Control: Identifiable {
-        let keys: [String]
+        let keys: [Key]
         let action: LocalizedStringKey
-        var id: String { keys.joined() }
+        var id: [Key] { keys }
     }
 
     static let controls: [Control] = [
-        Control(keys: ["W", "A", "S", "D"], action: "Left stick"),
-        Control(keys: ["←", "↑", "↓", "→"], action: "D-pad"),
-        Control(keys: ["⇧", "←", "↑", "↓", "→"], action: "Right stick (arrows with Shift held)"),
-        Control(keys: ["J", "K", "U", "I"], action: "A / B / X / Y"),
-        Control(keys: ["Q", "E"], action: "L / R"),
-        Control(keys: ["Z", "C"], action: "ZL / ZR"),
-        Control(keys: ["F", "G"], action: "Press left stick / press right stick"),
-        Control(keys: ["Return", "Tab"], action: "+ / −"),
-        Control(keys: ["Space"], action: "Shake the controller (while held)"),
-        Control(keys: ["Click"], action: "Touchscreen"),
-        Control(keys: ["⌃⌘F"], action: "Toggle full screen"),
-        Control(keys: ["⌘Q"], action: "Quit the game"),
+        Control(
+            keys: [
+                .letter(kVK_ANSI_W, "W"), .letter(kVK_ANSI_A, "A"),
+                .letter(kVK_ANSI_S, "S"), .letter(kVK_ANSI_D, "D"),
+            ],
+            action: "Left stick"),
+        Control(keys: [.named("←"), .named("↑"), .named("↓"), .named("→")], action: "D-pad"),
+        Control(
+            keys: [.named("⇧"), .named("←"), .named("↑"), .named("↓"), .named("→")],
+            action: "Right stick (arrows with Shift held)"),
+        Control(
+            keys: [
+                .letter(kVK_ANSI_J, "J"), .letter(kVK_ANSI_K, "K"),
+                .letter(kVK_ANSI_U, "U"), .letter(kVK_ANSI_I, "I"),
+            ],
+            action: "A / B / X / Y"),
+        Control(keys: [.letter(kVK_ANSI_Q, "Q"), .letter(kVK_ANSI_E, "E")], action: "L / R"),
+        Control(keys: [.letter(kVK_ANSI_Z, "Z"), .letter(kVK_ANSI_C, "C")], action: "ZL / ZR"),
+        Control(
+            keys: [.letter(kVK_ANSI_F, "F"), .letter(kVK_ANSI_G, "G")],
+            action: "Press left stick / press right stick"),
+        Control(keys: [.named("Return"), .named("Tab")], action: "+ / −"),
+        Control(keys: [.named("Space")], action: "Shake the controller (while held)"),
+        Control(keys: [.named("Click")], action: "Touchscreen"),
+        Control(keys: [.named("⌃⌘F")], action: "Toggle full screen"),
+        Control(keys: [.named("⌘Q")], action: "Quit the game"),
     ]
+
+    @State private var layout = KeyboardLayout.current
 
     public init() {}
 
@@ -40,7 +71,7 @@ public struct ControlsView: View {
                 ForEach(Self.controls) { control in
                     GridRow {
                         HStack(spacing: 4) {
-                            ForEach(control.keys, id: \.self, content: KeyCap.init)
+                            ForEach(control.keys, id: \.self) { KeyCap($0.label(in: layout)) }
                         }
                         Text(control.action)
                     }
@@ -55,6 +86,9 @@ public struct ControlsView: View {
         }
         .padding(20)
         .frame(width: 440)
+        .onReceive(DistributedNotificationCenter.default().publisher(for: KeyboardLayout.changed)) { _ in
+            layout = KeyboardLayout.current
+        }
     }
 }
 
