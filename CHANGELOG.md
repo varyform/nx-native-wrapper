@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.28.0 — 2026-12-27
+
 ### Fixed
 
 - **Cloud saves keep syncing in games built with nxnative from 2026-12-27 on.** Those builds no longer count the last sync an older build noted, or one with another cloud folder, and leave the choice to the player when the two saves differ, but Play didn't ask: the game played on with this Mac's save, without the newer one from your iPhone, and sent nothing. Play now asks which save to use.
