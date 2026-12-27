@@ -47,11 +47,12 @@ extension Library {
         guard checkingCloudSaves.insert(game.id).inserted else { return }
         let save = AccountUsers.saveFolder(base, slot: user)
         let start = Date.now
+        let host = Self.host(of: game)
         Task {
-            let check = await Self.checkCloud(save: save, cloud: cloud, titleID: id, device: user == 1)
+            let check = await Self.checkCloud(save: save, cloud: cloud, titleID: id, user: user, host: host)
             let (state, found): (ActivityLog.State, String) =
                 switch check {
-                case .nothingToChoose: (.done, "")
+                case .nothingToChoose, .settled: (.done, "")
                 case .cloudUnread: (.warning, "the cloud didn't answer")
                 case .bothChanged: (.done, "both changed: asked which to keep")
                 }
@@ -61,6 +62,8 @@ extension Library {
             switch check {
             case .nothingToChoose:
                 run(.play, game, appSave: appSave)
+            case .settled(let choice):
+                run(.play, game, appSave: appSave, cloudChoice: choice)
             case .cloudUnread:
                 run(.play, game, appSave: appSave, cloudChoice: .offline)
             case .bothChanged(let here, let remote):
@@ -106,7 +109,7 @@ extension Library {
     /// within the host's own wait (FETCH_MS) is unread: the host doesn't wait for it again, and keeps both saves when
     /// both changed.
     nonisolated static func checkCloud(
-        save: URL, cloud: URL, titleID: String, device: Bool = true, timeout: TimeInterval = 10
+        save: URL, cloud: URL, titleID: String, user: Int = 1, host: URL? = nil, timeout: TimeInterval = 10
     ) async -> CloudSave.Check
     {
         let answered = OSAllocatedUnfairLock(initialState: false)
@@ -119,7 +122,10 @@ extension Library {
                 if first { continuation.resume(returning: check) }
             }
             DispatchQueue.global(qos: .userInitiated).async {
-                finish(CloudSave.check(save: save, cloud: cloud, titleID: titleID, device: device))
+                finish(
+                    CloudSave.check(save: save, cloud: cloud, titleID: titleID, user: user) {
+                        CloudSave.hostBindsHistory(host)
+                    })
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { finish(.cloudUnread) }
         }

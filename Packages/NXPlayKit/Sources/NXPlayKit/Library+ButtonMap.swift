@@ -57,14 +57,18 @@ extension Library {
     /// Whether the game's build remaps buttons: its host names DM_PAD_MAP from nxnative's 2026-12-04 on, and an older
     /// one ignores the map. nil without a host to read. A few MB, mapped, so it's read off the main actor.
     nonisolated static func hostTakesButtonMap(_ game: Game) -> Bool? {
+        guard let host = host(of: game), let data = try? Data(contentsOf: host, options: .alwaysMapped)
+        else { return nil }
+        return data.range(of: Data(padMap.utf8)) != nil
+    }
+
+    /// The host the game plays with: its build's, else its Mac app's.
+    nonisolated static func host(of game: Game) -> URL? {
         let hosts = [
             game.buildFolder?.appending(path: "tools/dmhost"),
             game.macAppURL?.appending(path: "Contents/MacOS/dmhost"),
         ]
-        guard let host = hosts.compactMap(\.self).first(where: { FileManager.default.fileExists(atPath: $0.path) }),
-            let data = try? Data(contentsOf: host, options: .alwaysMapped)
-        else { return nil }
-        return data.range(of: Data(padMap.utf8)) != nil
+        return hosts.compactMap(\.self).first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     private func gameStore(_ game: Game) -> UserDefaults? {

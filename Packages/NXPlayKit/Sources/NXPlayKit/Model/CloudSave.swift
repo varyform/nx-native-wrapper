@@ -19,6 +19,9 @@ public enum CloudSave {
     /// couldn't download it, offline).
     public enum Check: Equatable, Sendable {
         case nothingToChoose
+        /// Only one side changed, by a record of the last sync that this build's host counts and a newer one doesn't
+        /// (CloudSave+History.swift). Play may update the build first, so the way it goes is said.
+        case settled(Choice)
         case bothChanged(here: Snapshot, cloud: Snapshot)
         case cloudUnread
     }
@@ -60,17 +63,24 @@ public enum CloudSave {
 
     /// ss_decide's "both": each side has a save, they differ, and neither is the one last synced (or there's no
     /// sync yet). A cloud file that isn't this game's leaves nothing to choose: the host decides.
-    /// `device`: user 1's packed save holds the device save too; another user's, only its own folder.
-    static func check(save: URL, cloud: URL, titleID: String, device: Bool = true) -> Check {
+    /// `user`: user 1's packed save holds the device save too; another user's, only its own folder.
+    /// `hostBindsHistory`: whether the build's host counts only a record of this very cloud file; read only when the
+    /// record isn't.
+    static func check(
+        save: URL, cloud: URL, titleID: String, user: Int = 1, hostBindsHistory: () -> Bool = { true }
+    ) -> Check {
         let bytes: Data?
         do { bytes = try headerBytes(of: cloud) } catch { return .cloudUnread }
-        guard let bytes, let remote = header(bytes, titleID: titleID), let here = scan(save, device: device) else {
+        guard let bytes, let remote = header(bytes, titleID: titleID), let here = scan(save, device: user == 1) else {
             return .nothingToChoose
         }
-        let base = self.base(of: save)
-        guard !remote.hash.isEmpty, !here.hash.isEmpty, here.hash != remote.hash,
-            base.isEmpty || (here.hash != base && remote.hash != base)
-        else { return .nothingToChoose }
+        guard !remote.hash.isEmpty, !here.hash.isEmpty, here.hash != remote.hash else { return .nothingToChoose }
+        let base = self.base(of: save, cloud: cloud, titleID: titleID, user: user)
+        if here.hash == base || remote.hash == base { return .nothingToChoose }
+        let unbound = base.isEmpty ? self.base(of: save) : ""
+        if here.hash == unbound || remote.hash == unbound, !hostBindsHistory() {
+            return .settled(here.hash == unbound ? .cloud(remote.hash) : .here(remote.hash))
+        }
         return .bothChanged(here: here, cloud: remote)
     }
 
@@ -107,17 +117,6 @@ public enum CloudSave {
         }
         defer { try? handle.close() }
         return try handle.read(upToCount: 144) ?? Data()
-    }
-
-    /// `<save>.sync`'s `base` line: the hash of the save last the same here and in the cloud, "" for none.
-    static func base(of save: URL) -> String {
-        let file = URL(filePath: save.path + ".sync")
-        let lines = (try? String(contentsOf: file, encoding: .utf8))?.split(whereSeparator: \.isNewline) ?? []
-        return lines.compactMap { line -> String? in
-            guard line.hasPrefix("base\t") else { return nil }
-            let hash = String(line.dropFirst(5).prefix(32))
-            return hash.count == 32 && hash.allSatisfy({ "0123456789abcdef".contains($0) }) ? hash : nil
-        }.last ?? ""
     }
 
     /// ss_scan: the hash runs over every entry of `save` and `<save>_device` (a folder with nothing but Finder's

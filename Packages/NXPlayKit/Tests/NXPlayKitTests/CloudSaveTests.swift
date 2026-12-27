@@ -91,11 +91,12 @@ import Testing
         #expect(mine.hash == here && theirs.hash == other)
 
         let sync = URL(filePath: save.path + ".sync")
-        try Data("base\t\(here)\n".utf8).write(to: sync)  // only the cloud's changed
+        func record(_ base: String) throws { try Data(bound(base, cloud, id).utf8).write(to: sync) }
+        try record(here)  // only the cloud's changed
         #expect(CloudSave.check(save: save, cloud: cloud, titleID: id) == .nothingToChoose)
-        try Data("base\t\(other)\n".utf8).write(to: sync)  // only this one changed
+        try record(other)  // only this one changed
         #expect(CloudSave.check(save: save, cloud: cloud, titleID: id) == .nothingToChoose)
-        try Data("base\t\(String(repeating: "00", count: 16))\n".utf8).write(to: sync)
+        try record(String(repeating: "00", count: 16))
         #expect(CloudSave.check(save: save, cloud: cloud, titleID: id) != .nothingToChoose)
 
         try packed(hash: here, saved: 1, title: id, device: "").write(to: cloud)  // the same save
@@ -107,6 +108,74 @@ import Testing
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: cloud.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: cloud.path) }
         #expect(CloudSave.check(save: save, cloud: cloud, titleID: id) == .cloudUnread)
+    }
+
+    /// `<save>.sync` as write_base writes it from 2026-12-27 on.
+    private func bound(_ base: String, _ cloud: URL, _ title: String, user: Int = 0) -> String {
+        let real = realpath(cloud.path, nil)
+        defer { free(real) }
+        let path = real.map { String(cString: $0) } ?? cloud.path
+        return "# save sync\nbase\t\(base)\ncloud\t\(path)\ntitle\t\(title)\nuser\t\(user)\n"
+    }
+
+    /// A record from before 2026-12-27 is no sync to a newer host, which then waits for the player: NX Play has to ask.
+    @Test func anOldRecordCountsOnlyForAnOldHost() throws {
+        let save = try save()
+        let here = "1c791240199a08357ee2e6e6a2ee1f0f", other = String(repeating: "ef", count: 16)
+        let cloud = root.appending(path: "save.dmsync"), id = "0100C6F01C4F8000"
+        try packed(hash: other, saved: 1, title: id, device: "iPhone17,1").write(to: cloud)
+        let sync = URL(filePath: save.path + ".sync")
+        func check(newHost: Bool) -> CloudSave.Check {
+            CloudSave.check(save: save, cloud: cloud, titleID: id) { newHost }
+        }
+        func asks(newHost: Bool) -> Bool {
+            if case .bothChanged = check(newHost: newHost) { true } else { false }
+        }
+
+        try Data("base\t\(here)\n".utf8).write(to: sync)  // only the cloud's changed
+        #expect(asks(newHost: true))
+        #expect(check(newHost: false) == .settled(.cloud(other)))
+        try Data("base\t\(other)\n".utf8).write(to: sync)  // only this one changed
+        #expect(asks(newHost: true))
+        #expect(check(newHost: false) == .settled(.here(other)))
+        try Data("base\t\(String(repeating: "00", count: 16))\n".utf8).write(to: sync)  // both
+        #expect(asks(newHost: true) && asks(newHost: false))
+
+        // synced with another cloud folder: the same as no record to a new host
+        let elsewhere = root.appending(path: "old/save.dmsync")
+        try Data(bound(here, elsewhere, id).utf8).write(to: sync)
+        #expect(asks(newHost: true))
+    }
+
+    @Test func theRecordCountsForItsOwnCloudFileTitleAndUser() throws {
+        let hash = String(repeating: "cd", count: 16), id = "0100C6F01C4F8000"
+        try write("", "a 100%\tb/save.dmsync")
+        let cloud = root.appending(path: "a 100%\tb/save.dmsync"), save = root.appending(path: "r/save")
+        let good = bound(hash, cloud, id, user: 1)
+            .replacingOccurrences(of: "100%\tb", with: "100%25%09b")
+        func base(_ record: String, user: Int = 2) throws -> String {
+            try write(record, "r/save.sync")
+            return CloudSave.base(of: save, cloud: cloud, titleID: id.lowercased(), user: user)
+        }
+        #expect(try base(good) == hash)
+        #expect(try base(good, user: 1) == "")
+        #expect(try base(good.replacingOccurrences(of: id, with: "0100000000010000")) == "")
+        #expect(try base(good + "base\t\(hash)\n") == "")  // named twice
+        #expect(try base(good.replacingOccurrences(of: hash, with: hash + "0")) == "")
+        #expect(try base("base\t\(hash)\n") == "")
+        // through a link to the folder: the same cloud file
+        let link = root.appending(path: "link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: cloud.deletingLastPathComponent())
+        try write(good, "r/save.sync")
+        #expect(CloudSave.base(of: save, cloud: link.appending(path: "save.dmsync"), titleID: id, user: 2) == hash)
+    }
+
+    @Test func tellsANewHostByTheRecordItWrites() throws {
+        try write("\0base\t%s\n\0", "old")
+        try write("\0base\t%s\ncloud\t%s\ntitle\t%s\nuser\t%d\n\0", "new")
+        #expect(!CloudSave.hostBindsHistory(root.appending(path: "old")))
+        #expect(CloudSave.hostBindsHistory(root.appending(path: "new")))
+        #expect(CloudSave.hostBindsHistory(root.appending(path: "none")))
     }
 
     @Test func aCloudThatDoesntAnswerIsUnread() async throws {
