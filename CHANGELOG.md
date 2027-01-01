@@ -4,6 +4,8 @@ User-visible changes to NX Play, `nxplay` and the setup. The format follows [Kee
 
 ## Unreleased
 
+## 2.29.0 — 2027-01-01
+
 ### Added
 
 - **Save folder** (Settings › Saves), for games built on a drive that can't keep saves, such as exFAT or a network share: choose a folder on an APFS drive, and those games save there, across rebuilds. Save backup, cloud saves, Transfer Saves, Get Info and Remove Game follow them. A save the game already has is copied there at its next play, and Play asks when both places have one ([#47](https://github.com/varyform/nx-native-wrapper/issues/47)).
