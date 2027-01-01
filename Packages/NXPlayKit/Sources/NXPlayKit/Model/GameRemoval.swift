@@ -16,6 +16,9 @@ public struct GameRemoval: Sendable {
     public let items: [URL]
     /// The saves: left in place, or deleted with the rest when `removesSaves`.
     public let saves: [URL]
+    /// The saves in the save folder (Library+SavePlace.swift), when the game plays from there; deleted only with the
+    /// others.
+    public let savesElsewhere: [URL]
     /// The Mac app's own data (`~/Library/Application Support/nxnative/<title ID>`: its save), when it has any;
     /// deleted only with the saves.
     public let appData: URL?
@@ -29,7 +32,8 @@ public struct GameRemoval: Sendable {
     ]
 
     public init(
-        game: Game, removesSaves: Bool, home: URL = FileManager.default.homeDirectoryForCurrentUser
+        game: Game, removesSaves: Bool, save: URL? = nil,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) {
         self.game = game
         self.removesSaves = removesSaves
@@ -60,6 +64,12 @@ public struct GameRemoval: Sendable {
                 + GameScanner.children(of: build).filter { ["cheats", "sdmc"].contains($0.lastPathComponent) }
         }
         self.saves = saves
+        savesElsewhere = save.flatMap { save in
+            game.contains(save: save)
+                ? nil
+                : GameScanner.children(of: save.deletingLastPathComponent())
+                    .filter { $0.lastPathComponent.hasPrefix("save") }
+        } ?? []
         // what's ours goes whole, but a build whose saves stay: everything in it except them. A build folder linked
         // from another volume goes with what's in it, not the link alone, which would leave the whole build there.
         let whole = (entries.filter(ours) + away).filter { removesSaves || !builds.contains($0) }.flatMap {
@@ -92,7 +102,7 @@ public struct GameRemoval: Sendable {
             == folder.standardizedFileURL.resolvingSymlinksInPath().path
     }
 
-    private var deleted: [URL] { items + (removesSaves ? appData.map { [$0] } ?? [] : []) }
+    private var deleted: [URL] { items + (removesSaves ? savesElsewhere + (appData.map { [$0] } ?? []) : []) }
 
     /// Space it frees: run it off the main thread (a build can hold half a million files).
     public func size() -> Int64 {
@@ -109,6 +119,12 @@ public struct GameRemoval: Sendable {
             } catch {
                 failures.append("\(item.lastPathComponent): \(error.localizedDescription)")
             }
+        }
+        // the game's folder in the save folder, when nothing else is in it
+        if removesSaves, let folder = savesElsewhere.first?.deletingLastPathComponent(),
+            GameScanner.children(of: folder).isEmpty
+        {
+            try? fm.removeItem(at: folder)
         }
         // the folder goes once empty (Finder's .DS_Store aside)
         let left = (try? fm.contentsOfDirectory(atPath: game.folder.path)) ?? []

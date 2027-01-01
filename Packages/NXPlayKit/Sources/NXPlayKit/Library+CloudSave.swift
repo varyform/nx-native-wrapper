@@ -42,7 +42,7 @@ extension Library {
         guard let id = game.titleID,
             let cloud = CloudSave.file(
                 target: target, titleID: id, home: FileManager.default.homeDirectoryForCurrentUser, user: user),
-            let base = appSave ?? game.buildFolder?.appending(path: "run/save", directoryHint: .isDirectory)
+            let base = appSave ?? save(of: game)
         else { return run(.play, game, appSave: appSave) }
         guard checkingCloudSaves.insert(game.id).inserted else { return }
         let save = AccountUsers.saveFolder(base, slot: user)

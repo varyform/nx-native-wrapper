@@ -46,6 +46,8 @@ public final class Library {
         static let controllersInBackground = "controllersInBackground"
         static let globalSettings = "globalSettings"
         static let saveChoices = "appSaveChoices"
+        static let saveFolder = "saveFolder"
+        static let savePlaces = "savePlaces"
         static let updateBeforePlay = "updateBeforePlay"
         static let remoteEnabled = "remoteEnabled"
         static let remoteToken = "remoteToken"
@@ -112,6 +114,21 @@ public final class Library {
             logSetting("Save backup", oldValue, saveBackupPath)
         }
     }
+    /// Where the saves go of games on a drive that can't keep them (Library+SavePlace.swift); empty for none.
+    public var saveFolderPath: String {
+        didSet {
+            defaults.set(saveFolderPath, forKey: Keys.saveFolder)
+            logSetting("Save folder", oldValue, saveFolderPath)
+        }
+    }
+    /// The save folder each game last played from, by title ID; none for a game whose save is in its build.
+    var savePlaces: [String: String] {
+        didSet { defaults.set(savePlaces, forKey: Keys.savePlaces) }
+    }
+    /// Whether a folder's drive can keep a save; tests have no exFAT drive.
+    @ObservationIgnored var driveClones: (URL) -> Bool = SavePlace.clones
+    /// The games whose last save folder was said to be missing: the next Play goes on without it.
+    @ObservationIgnored var missingSavesTold: Set<String> = []
     /// Cloud saves (nxnative's DM_SAVE_SYNC): the folder the games' saves sync through, `icloud` for iCloud Drive ›
     /// nxnative Saves, empty for off. Each game keeps its own `<title ID>/save.dmsync` there, which its iPhone app
     /// syncs with too.
@@ -298,7 +315,9 @@ public final class Library {
     public var saveQuestion: SaveQuestion?
     /// A play waiting for the player to choose between the cloud's save and this Mac's (Library+CloudSave.swift).
     public var cloudSaveQuestion: CloudSaveQuestion?
-    /// The games whose play is comparing the cloud's save with this Mac's.
+    /// A play waiting for the player to choose between the saves in two places (Library+SavePlace.swift).
+    public var savePlaceQuestion: SavePlaceQuestion?
+    /// The games whose play is comparing the cloud's save with this Mac's, or copying the save to its new place.
     @ObservationIgnored var checkingCloudSaves: Set<Game.ID> = []
     /// A play whose nxplay asks whether to update nxnative first (Library+UpdateAsk.swift).
     public var updatePrompt: UpdatePrompt?
@@ -460,6 +479,8 @@ public final class Library {
         nxnativePath = defaults.string(forKey: Keys.nxnative) ?? AppHome.defaultNXNative
         keysPath = defaults.string(forKey: Keys.keys) ?? NSHomeDirectory() + "/.switch/prod.keys"
         saveBackupPath = defaults.string(forKey: Keys.saveBackup) ?? ""
+        saveFolderPath = defaults.string(forKey: Keys.saveFolder) ?? ""
+        savePlaces = defaults.dictionary(forKey: Keys.savePlaces) as? [String: String] ?? [:]
         let buildRootPath = defaults.string(forKey: Keys.buildRoot) ?? ""
         self.buildRootPath = buildRootPath
         settledBuildRootPath = defaults.string(forKey: Keys.settledBuildRoot) ?? buildRootPath
@@ -882,7 +903,7 @@ public final class Library {
         if let team, let titleID = game.titleID {
             bundleID = Self.bundleID(titleID: titleID, team: team)
         }
-        let transfer = SaveTransfer(game: game, preferredBundleID: bundleID)
+        let transfer = SaveTransfer(game: game, save: save(of: game), preferredBundleID: bundleID)
         transfer.activity = activity
         self.transfer = transfer
     }
@@ -983,6 +1004,10 @@ public final class Library {
             handleSaveQuestion(command)
             return
         }
+        if savePlaceQuestion != nil {
+            handleSavePlaceQuestion(command)
+            return
+        }
         if cloudSaveQuestion != nil {
             handleCloudSaveQuestion(command)
             return
@@ -1059,6 +1084,10 @@ public final class Library {
         // a build another Mac asked for goes where that Mac finds it: the game folder both have (Library+MacHost)
         if intoGameFolder { command.environment["NXPLAY_BUILD_ROOT"] = nil }
         // spelled out either way, so the shell's environment can't decide
+        // the save folder (Library+SavePlace.swift): a play's own, and for a pack or a moved build, which point the Mac
+        // app's start from Finder at the save, the one it's in
+        command.environment["NXPLAY_SAVE_ROOT"] =
+            (kind == .play ? saveRoot(for: game)?.path : playedSaveRoot(of: game)) ?? ""
         if kind == .play {
             command.environment["NXPLAY_SAVE"] = appSave == nil ? "nxplay" : "app"
             // the local user the game opens with (Library+AccountUser.swift), user 1 too
@@ -1089,7 +1118,8 @@ public final class Library {
             } else {
                 job.start()
             }
-            if let repo = saveBackupRepository { saveBackup.watch(job, into: repo, save: appSave, activity: activity) }
+            if let repo = saveBackupRepository { saveBackup.watch(job, into: repo, save: appSave ?? playedSaveRoot(of: game).flatMap { _ in save(of: game) },
+                    activity: activity) }
         } else {
             queue.append(job)
             startNextExtraction()
@@ -1102,8 +1132,14 @@ public final class Library {
             presentNextAsk()
         }
         refresh()
-        // what was made, in Finder
         let made = games.first { $0.id == job.game.id }
+        // a first play builds the game, and only then is its title ID known
+        if job.kind == .play, job.game.titleID == nil, let id = made?.titleID?.uppercased(),
+            let root = job.command.environment["NXPLAY_SAVE_ROOT"] ?? nil, !root.isEmpty
+        {
+            savePlaces[id] = root
+        }
+        // what was made, in Finder
         var files: [URL] = []
         if case .pack(let request) = job.kind, request.device == nil { files = made?.ipaFiles ?? [] }
         if job.kind == .macApp, let app = made?.macAppURL { files = [app] }

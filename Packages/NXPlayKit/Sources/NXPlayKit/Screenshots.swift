@@ -253,7 +253,7 @@
         /// A save newer on this Mac than on the iPad, the case Transfer Saves warns about.
         @MainActor private func transfer(for game: Game) -> SaveTransfer {
             let titleID = (game.titleID ?? "").lowercased()
-            let transfer = SaveTransfer(game: game, preferredBundleID: nil)
+            let transfer = SaveTransfer(game: game, save: game.saveFolder, preferredBundleID: nil)
             let app = DeviceApp(
                 bundleID: "org.nxnative.abcde12345.\(titleID)", name: game.name,
                 version: game.version ?? "1.0")

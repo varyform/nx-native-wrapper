@@ -34,8 +34,10 @@ public struct GameSizes: Equatable, Sendable {
 
     public init(parts: [Part]) { self.parts = parts }
 
-    /// Walks the game's folders: run it off the main thread.
-    static func measure(_ game: Game, installCopies: URL? = nil, cache: SizeCache? = SizeCache()) -> GameSizes {
+    /// Walks the game's folders: run it off the main thread. `save`: the game's, when it isn't in the build.
+    static func measure(
+        _ game: Game, save: URL? = nil, installCopies: URL? = nil, cache: SizeCache? = SizeCache()
+    ) -> GameSizes {
         let apps = installCopies.flatMap(DeviceInstallCopies.apps(in:)) ?? []
         let files = CleanupScanner.files(of: game, busy: false, measuring: false, installCopies: apps)
             .map { CleanupScanner.measure($0, cache: cache) }
@@ -72,6 +74,12 @@ public struct GameSizes: Equatable, Sendable {
             for (kind, name) in [(Kind.cheats, "cheats"), (.sdCard, "sdmc"), (.playShaders, "glslc_play")] {
                 let folder = build.appending(path: name, directoryHint: .isDirectory)
                 add(kind, CleanupScanner.size(of: folder), folder)
+            }
+        }
+        if let save, !game.contains(save: save) {
+            for part in GameScanner.children(of: save.deletingLastPathComponent())
+            where part.lastPathComponent.hasPrefix("save") {
+                add(.saves, CleanupScanner.size(of: part), save)
             }
         }
         let mods = GameMods.folder(of: game)

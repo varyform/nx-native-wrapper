@@ -18,7 +18,7 @@ struct RemoveGameView: View {
     enum Reason: Hashable { case backedUp, notNeeded }
 
     var body: some View {
-        let removal = GameRemoval(game: game, removesSaves: removesSaves)
+        let removal = GameRemoval(game: game, removesSaves: removesSaves, save: library.save(of: game))
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
                 GameIcon(url: library.icon(for: game)).frame(width: 56, height: 56)
@@ -32,7 +32,7 @@ struct RemoveGameView: View {
                 }
             }
             what(removal)
-            if !removal.saves.isEmpty { saves(removal) }
+            if !removal.saves.isEmpty || !removal.savesElsewhere.isEmpty { saves(removal) }
             VStack(alignment: .leading, spacing: 6) {
                 Text("Type \u{201C}\(phrase)\u{201D} to confirm").font(.callout)
                 TextField(phrase, text: $typed)
@@ -138,6 +138,10 @@ struct RemoveGameView: View {
     /// Where the kept saves are: in the game folder, or in the build folder (BuildRoot), whose build keeps naming the
     /// game folder, which itself goes once empty.
     private func savesStay(_ removal: GameRemoval) -> String {
+        if let save = removal.savesElsewhere.first {
+            return
+                "Its saves stay in the save folder (\(save.deletingLastPathComponent().path)). Put the game files back and the game plays on from them."
+        }
         let build = game.buildFolder?.lastPathComponent ?? "the build"
         let cheats = cheats(removal) ? ", and so do its cheats" : ""
         guard let folder = game.buildFolder, !GameRemoval.isInside(folder, game.folder) else {

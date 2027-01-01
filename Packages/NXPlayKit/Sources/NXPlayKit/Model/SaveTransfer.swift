@@ -1,9 +1,9 @@
 import Foundation
 import Observation
 
-/// Copies one game's save between this Mac (`<title ID>_build/run/save`, the Mac host's DM_SAVE) and a device
+/// Copies one game's save between this Mac (`<title ID>_build/run/save`, or in the save folder) and a device
 /// (the iOS app's Documents/save), one direction at a time and only when asked. The save that gets replaced is
-/// kept on this Mac first, in `run/save-backups/`. Either game must be closed: the host clones the save when the
+/// kept on this Mac first, in `save-backups/` beside it. Either game must be closed: the host clones the save when the
 /// game mounts it and would commit its copy over the transferred one.
 @MainActor @Observable
 public final class SaveTransfer: Identifiable {
@@ -30,15 +30,15 @@ public final class SaveTransfer: Identifiable {
     @ObservationIgnored private let preferredBundleID: String?
     @ObservationIgnored var activity: ActivityLog?
 
-    public init(game: Game, preferredBundleID: String?) {
+    /// `save`: the Mac's save (Library.save(of:)).
+    public init(game: Game, save: URL?, preferredBundleID: String?) {
         self.game = game
+        macSave = save
         self.preferredBundleID = preferredBundleID
         macFiles = macSave.map(SaveFile.list) ?? []
     }
 
-    public var macSave: URL? {
-        game.buildFolder?.appending(path: "run/save", directoryHint: .isDirectory)
-    }
+    public let macSave: URL?
 
     public var comparison: SaveComparison {
         SaveComparison(mac: macFiles, device: deviceFiles ?? [])

@@ -25,7 +25,8 @@ public struct BuiltWith: Equatable, Sendable {
 extension Library {
     /// The sizes, walked off the main thread.
     public func measureSizes(of game: Game) async -> GameSizes {
-        await Task.detached { GameSizes.measure(game, installCopies: DeviceInstallCopies.folder) }.value
+        let save = save(of: game)
+        return await Task.detached { GameSizes.measure(game, save: save, installCopies: DeviceInstallCopies.folder) }.value
     }
 
     /// The nxnative commit the game's build was made with, nil without a build or when it can't be told.

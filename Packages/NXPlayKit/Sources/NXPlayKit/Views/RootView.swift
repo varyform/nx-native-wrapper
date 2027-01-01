@@ -63,6 +63,9 @@ public struct RootView: View {
             .sheet(item: Bindable(library).saveQuestion) { question in
                 SaveChoiceView(question: question)
             }
+            .sheet(item: Bindable(library).savePlaceQuestion) { question in
+                SavePlaceChoiceView(question: question)
+            }
             .sheet(item: Bindable(library).cloudSaveQuestion) { question in
                 CloudSaveChoiceView(question: question)
             }

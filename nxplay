@@ -54,6 +54,8 @@
 #        translator, in testing; an NVN game on the Mac),
 #        NXPLAY_SAVE (app: play on from the Mac app's own save, ~/Library/Application Support/nxnative/<title ID>/save,
 #        instead of the build's run/save; NX Play asks which when the two differ),
+#        NXPLAY_SAVE_ROOT (a folder of saves on an APFS volume, for a build on a drive that can't keep them: the game's
+#        is <folder>/<title ID>/save instead of the build's run/save; NX Play's Settings › Saves › Save folder),
 #        NXPLAY_UPDATE (what a play does when nxnative has new code for a game built with older code: update, the
 #        default, pulls it and rebuilds first; current plays the build as it is and leaves the checkout; ask says what
 #        the update brings and asks: in a terminal, or for NX Play as a JSON "ask" event answered on stdin)
@@ -433,6 +435,13 @@ sw2_note() {
 # NXPLAY_SAVE) or the player set DM_SAVE there; the player's other lines stay. Written again at each play, so a moved library is followed at its next play.
 # own_save: the app's own save, when it keeps one.
 own_save=""
+# The build's save: its run/save, or the game's in the save folder (NXPLAY_SAVE_ROOT)
+save_of() {
+  local id
+  if [[ -z "${NXPLAY_SAVE_ROOT:-}" ]]; then echo "$1/run/save"; return; fi
+  id="$(basename "$1")"
+  echo "$NXPLAY_SAVE_ROOT/$(tr '[:lower:]' '[:upper:]' <<< "${id%_build}")/save"
+}
 share_save() {
   local app="$1" build="$2" id sup env mark="# nxplay: the save NX Play plays this game with"
   own_save=""
@@ -457,7 +466,7 @@ share_save() {
     [[ -n "$DM_ROMFS_OVERLAY" ]] && mods="DM_ROMFS_OVERLAY=$DM_ROMFS_OVERLAY"
   fi
   { grep -vF "$mark" "$env" 2> /dev/null | grep -v "${keep[@]}" || true
-    printf '%s\nDM_SAVE=%s\nDM_CHEATS=%s\nDM_SDCARD=%s\n' "$mark" "$build/run/save" "$build/cheats" "$build/sdmc"
+    printf '%s\nDM_SAVE=%s\nDM_CHEATS=%s\nDM_SDCARD=%s\n' "$mark" "$(save_of "$build")" "$build/cheats" "$build/sdmc"
     [[ -z "$mods" ]] || printf '%s\n' "$mods"; } > "$env.tmp"
   mv -f "$env.tmp" "$env"
 }
@@ -1654,14 +1663,15 @@ play_save() {
     fi
   fi
   if [[ -z "$save" ]]; then
-    save="$build/run/save"
+    save="$(save_of "$build")"
     warn "save: $save"
+    if [[ -n "${NXPLAY_SAVE_ROOT:-}" ]]; then mkdir -p "$save"; fi
   fi
   # the save folder, or the nearest folder above it, before the game's first save makes it
   at="$save"
   while [[ ! -d "$at" && "$at" != / ]]; do at="$(dirname "$at")"; done
   can_clone "$at" \
-    || warn "nxplay: the save's drive isn't APFS, so the game can't save its progress (nxnative clones the save's folder to save it): set DM_SAVE to a folder on an APFS volume, or keep the build on one (README › Games on an exFAT drive)"
+    || warn "nxplay: the save's drive isn't APFS, so the game can't save its progress (nxnative clones the save's folder to save it): choose a save folder on an APFS volume in NX Play (Settings › Saves), set DM_SAVE to one, or keep the build on one (README › Games on an exFAT drive)"
   echo "$save"
 }
 

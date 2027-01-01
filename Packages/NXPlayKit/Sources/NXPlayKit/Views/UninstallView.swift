@@ -67,6 +67,7 @@ public struct UninstallView: View {
                             URL(filePath: (library.saveBackupPath as NSString).expandingTildeInPath)
                         )
                     }
+                    if let root = library.saveFolderRoot { kept("The save folder", root) }
                     kept("Homebrew itself", nil)
                     ForEach(uninstaller.tools.filter { !$0.neededBy.isEmpty }) { tool in
                         kept("\(tool.name): \(Self.neededBy(tool.neededBy)) need it", nil)

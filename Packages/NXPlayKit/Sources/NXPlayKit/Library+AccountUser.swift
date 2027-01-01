@@ -10,7 +10,7 @@ extension Library {
     /// The game's users, when a game added more than user 1.
     public func accountUsers(for game: Game) -> AccountUsers? {
         _ = choicesRevision
-        guard let save = game.buildFolder?.appending(path: "run/save", directoryHint: .isDirectory),
+        guard let save = save(of: game),
             let users = AccountUsers.read(save: save), users.users.count > 1
         else { return nil }
         return users
@@ -23,7 +23,7 @@ extension Library {
             let value = choicesStore(SavedChoices.domain(titleID: id))?.string(forKey: Self.accountUserKey),
             let slot = Int(value), (2...AccountUsers.maxUsers).contains(slot)
         else { return 1 }
-        guard let save = save ?? game.buildFolder?.appending(path: "run/save", directoryHint: .isDirectory)
+        guard let save = save ?? self.save(of: game)
         else { return 1 }
         let users = AccountUsers.read(save: save)
         return users?.contains(slot) == true ? slot : 1

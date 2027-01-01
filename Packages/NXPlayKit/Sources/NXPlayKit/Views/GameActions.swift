@@ -148,7 +148,7 @@ private struct FinderItems: View {
                 Button("Build Folder", systemImage: "hammer") { NSWorkspace.shared.open(build) }
             }
             Divider()
-            if let save = game.saveFolder {
+            if let save = library.save(of: game), GameScanner.isDirectory(save) {
                 Button("Saves", systemImage: "tray.full") { NSWorkspace.shared.open(save) }
             }
             // nxnative's cheat files (<build ID>.txt) and toggles; a file dropped in loads at the next start. Made here

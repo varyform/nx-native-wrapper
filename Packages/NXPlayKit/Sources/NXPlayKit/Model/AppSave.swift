@@ -24,8 +24,8 @@ public struct AppSave: Sendable {
     static let mark = "# nxplay: the save NX Play plays this game with"
 
     /// Nil when there's nothing to choose: the app plays on from NX Play's save (or a folder the player set in its
-    /// env.txt), or it hasn't saved yet.
-    public init?(game: Game, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    /// env.txt), or it hasn't saved yet. `save`: NX Play's save, when it isn't in the build (Library+SavePlace.swift).
+    public init?(game: Game, save: URL? = nil, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
         let apps = home.appending(path: "Library/Application Support/nxnative", directoryHint: .isDirectory)
         guard let id = game.titleID?.uppercased() ?? Self.titleID(ofUnbuilt: game.folder, apps: apps) else { return nil }
         titleID = id
@@ -41,7 +41,7 @@ public struct AppSave: Sendable {
         let app = Self.files(folder)
         guard !app.isEmpty else { return nil }
         comparison = SaveComparison(
-            mac: game.buildFolder.map { Self.files($0.appending(path: "run/save", directoryHint: .isDirectory)) } ?? [],
+            mac: (save ?? game.buildFolder?.appending(path: "run/save", directoryHint: .isDirectory)).map(Self.files) ?? [],
             device: app)
     }
 

@@ -181,6 +181,20 @@ import Testing
         #expect(mine.1.contains("save=\(own)\n"), "\(mine.1)")
     }
 
+    /// NX Play's save folder: the game's own folder in it, made before the host runs.
+    @Test func aPlayUsesTheSaveFolder() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(try nxplay(["--build-only"]).0 == 0)
+        let saves = root.appending(path: "My Saves").path
+        let id = build.lastPathComponent.dropLast("_build".count).uppercased()
+        let (status, output) = try nxplay([], environment: ["NXPLAY_UPDATE": "current", "NXPLAY_SAVE_ROOT": saves])
+        #expect(status == 0, "\(output)")
+        #expect(output.contains("save=\(saves)/\(id)/save\n"), "\(output)")
+        #expect(FileManager.default.fileExists(atPath: "\(saves)/\(id)/save"))
+        let off = try nxplay([], environment: ["NXPLAY_UPDATE": "current", "NXPLAY_SAVE_ROOT": ""])
+        #expect(off.1.contains("save=\(build.path)/run/save\n"), "\(off.1)")
+    }
+
     /// A play through the game's Mac app sets the app's own switch for nxnative's prewarm contributions from NX
     /// Play's Settings: the switch is in the app's settings window, which the play skips.
     @Test func aPlayThroughTheMacAppSetsItsPrewarmSwitch() throws {

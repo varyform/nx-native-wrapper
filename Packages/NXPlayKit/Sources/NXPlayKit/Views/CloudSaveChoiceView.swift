@@ -38,32 +38,9 @@ struct CloudSaveChoiceView: View {
     private func row(_ row: CloudSaveQuestion.Row, _ title: String, detail: String, newer: Bool)
         -> some View
     {
-        Button {
+        SaveRow(title: title, detail: detail, newer: newer, highlighted: focused(row)) {
             library.answerCloudSaveQuestion(row)
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(detail).font(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if newer {
-                    Text("Newer").font(.caption.bold()).padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(.tint.opacity(0.15), in: Capsule())
-                }
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(.tint, lineWidth: 2)
-                .opacity(focused(row) ? 1 : 0)
-        )
-        .keyboardShortcut(newer ? .defaultAction : nil)
     }
 
     /// The controller's row, in Console Mode or with a controller connected.
@@ -73,7 +50,7 @@ struct CloudSaveChoiceView: View {
 
     /// "Last saved 9 Nov 2026 at 14:02 on iPhone17,1": the device is the model the host records.
     private func saved(_ date: Date?, on device: String) -> String {
-        let when = date.map { "Last saved \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Saved"
+        let when = SaveRow.saved(date)
         return device.isEmpty || device == "unknown" ? when : "\(when) on \(device)"
     }
 }

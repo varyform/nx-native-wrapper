@@ -88,6 +88,11 @@ public struct Game: Identifiable, Hashable, Sendable {
     /// The Mac host's save (DM_SAVE in the launcher), kept from run to run.
     public var saveFolder: URL? { existingFolder("run/save") }
 
+    /// Whether a save is the build's own, not one in the save folder (Library+SavePlace.swift).
+    func contains(save: URL) -> Bool {
+        buildFolder.map { save.path == $0.appending(path: "run/save").path } ?? false
+    }
+
     /// nxnative's cheats folder (DM_CHEATS, which nxplay points here): cheat files by build ID and the player's
     /// toggles. Nil until there is a build; it may not exist yet, as only the game window's Cheats panel makes it.
     public var cheatsFolder: URL? {

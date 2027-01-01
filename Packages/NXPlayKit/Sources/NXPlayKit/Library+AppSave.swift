@@ -20,7 +20,12 @@ extension Library {
     public func play(_ game: Game) {
         guard !isBusy(game) else { return }
         guard !checkingCloudSaves.contains(game.id) else { return }
-        guard let appSave = AppSave(game: game) else { return playChecked(game, appSave: nil) }
+        settleSavePlace(game) { [weak self] in self?.playSettled(game) }
+    }
+
+    /// A play whose save is where it belongs (Library+SavePlace.swift): the Mac app's own may still differ from it.
+    func playSettled(_ game: Game) {
+        guard let appSave = AppSave(game: game, save: save(of: game)) else { return playChecked(game, appSave: nil) }
         if let choice = saveChoices[appSave.titleID] {
             playChecked(game, appSave: appSave.usesApp(choice) ? appSave.folder : nil)
         } else if appSave.needsChoice {

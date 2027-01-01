@@ -127,6 +127,15 @@ private struct SaveSettings: View {
                     "A clone of your own private Git repository. While a game plays, NX Play copies its save into a folder named after it (the-game-name-<title ID>) once the game has saved, commits it and pushes, with your Git credentials. Empty: no backup."
                 )
             }
+            Section {
+                PathField(
+                    title: "Save folder", path: $library.saveFolderPath, directory: true,
+                    isValid: library.saveFolderRoot.map { SavePlace.problem($0) == nil }, prompt: "None")
+            } footer: {
+                Footer(
+                    "For games built on a drive that can\u{2019}t keep saves, such as exFAT or a network share: a folder on an APFS drive, where each of them saves in <title ID>/save. A save a game already has is copied there at its next play. Other games keep their saves in their builds. Empty: no folder."
+                )
+            }
             CloudSavesSection()
         }
     }
